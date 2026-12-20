@@ -1,0 +1,7 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>ZeroForm AI</title><link rel=stylesheet href=portal.css></head><body>
+<main style="margin-top:7vh;max-width:760px"><div class=c><h1 style="margin:0">Zero<b style="color:var(--a)">Form</b> AI</h1><p class=m>One adaptive canvas for CBCS registration, project teams, exam seating and faculty timetables. Scan it, say it, drag it — no forms, no dropdowns.</p></div>
+<div class=c><h3>Sign in</h3><div class=g4>
+<button onclick="go2('admin','admin123')">🛡 Admin / Exam Cell</button><button onclick="go2('teacher','teach123')">👩‍🏫 Teacher / Coordinator</button><button onclick="go2('student','stud123')">🎓 Student</button></div>
+<p><input id=u placeholder=username> <input id=p type=password placeholder=password> <button onclick="go2(u.value,p.value)">Sign in</button> <span id=er class=bad></span></p>
+<p class=m>Demo logins: admin/admin123 · teacher/teach123 · student/stud123</p></div></main>
+<script src=config.js></script><script src=auth.js></script><script>ZF.api('/api/health').catch(()=>{});async function go2(a,b){const x=await ZF.login(a,b);if(x.err)return er.textContent=/fetch|network/i.test(x.err)?'Server is waking up (free tier) — retry in ~30s':x.err;location=x.r+'.html'}</script></body></html>

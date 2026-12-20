@@ -1,0 +1,87 @@
+// ZeroForm AI API server (zero framework). Postgres-backed, versioned publications. See AGENTS.md.
+const http=require('http'),fs=require('fs'),path=require('path'),db=require('./src/db'),A=require('./src/auth');
+const{q,tx}=db,PORT=process.env.PORT||8000,PUB=path.join(__dirname,'public'),MODS=['cbcs','teams','exam','tch'];
+const E=(c,m)=>Object.assign(new Error(m),{status:c}),ms=c=>`(extract(epoch from ${c})*1000)::float8`;
+const pubU=u=>({u:u.username,r:u.role,n:u.name,prof:u.prof||undefined,roll:u.roll||undefined,teamRoll:u.team_roll||undefined});
+const audit=(a,act,d='',run=q)=>run('insert into audit_log(actor,action,detail) values($1,$2,$3)',[a,act,d]);
+const mod=m=>{if(!MODS.includes(m))throw E(404,'Unknown module');return m};
+const canMod=(u,m,w)=>u.role=='admin'||(u.role=='teacher'&&(m=='teams'||(!w&&m=='tch')));
+const shape={cbcs:'c',teams:'st',exam:'seats',tch:'lec'};
+const lat=m=>`(select id from publications where module='${m}' order by version desc limit 1)`;
+const{summarize,derive,check}=require('./src/publish'),backup=require('./src/backup');
+async function savePub(by,m,d,label){if(!d||!Array.isArray(d[shape[m]]))throw E(400,'Invalid data for '+m);
+ const v0=check(m,d);if(v0.errors.length)throw E(422,'Rejected — '+v0.errors.slice(0,5).join('; ')+(v0.errors.length>5?` (+${v0.errors.length-5} more)`:''));
+ return tx(async run=>{const[{v}]=await run('select coalesce(max(version),0)+1 as v from publications where module=$1',[m]);
+  const[{id}]=await run('insert into publications(module,version,label,summary,data,created_by) values($1,$2,$3,$4,$5,$6) returning id::text as id',[m,v,label||null,summarize(m,d),JSON.stringify(d),by]);
+  await derive(m,d,id,run);await audit(by,'publish',`${m} v${v}${label?' — '+label:''}`,run);return{version:v,warnings:v0.warnings.slice(0,20)}})}
+const getPub=async(m,v)=>(await q(`select version,label,data,created_by as by,${ms('created_at')} as at from publications where module=$1 ${v?'and version=$2':''} order by version desc limit 1`,v?[m,+v]:[m]))[0]||null;
+const tries=new Map(),R=[];const route=(m,re,roles,fn)=>R.push({m,re,roles,fn});
+
+route('GET',/^\/api\/health$/,'public',async()=>{await q('select 1');return{ok:true,db:db.mode()}});
+route('POST',/^\/api\/login$/,'public',async({b,ip})=>{const now=Date.now(),rec=(tries.get(ip)||[]).filter(x=>now-x<6e4);if(rec.length>=10)throw E(429,'Too many attempts, wait a minute');
+ const[u]=await q('select * from users where username=$1 and active',[String(b.u||'')]);if(!u||!A.chk(String(b.p||''),u.pw_hash)){tries.set(ip,[...rec,now]);throw E(401,'Wrong credentials')}
+ await audit(u.username,'login',u.name);return{token:A.sign(u.username),me:pubU(u)}});
+route('GET',/^\/api\/me$/,'any',({au})=>pubU(au));
+route('POST',/^\/api\/password$/,'any',async({au,b})=>{if(!A.chk(String(b.old||''),au.pw_hash)||String(b.new||'').length<4)throw E(400,'Wrong current password or new one too short');
+ await q('update users set pw_hash=$1 where username=$2',[A.hash(String(b.new)),au.username]);await audit(au.username,'password change');return{ok:1}});
+// --- publications (versioned) ---
+route('GET',/^\/api\/pub\/(\w+)$/,['admin','teacher'],({au,m})=>{if(!canMod(au,mod(m[1]),false))throw E(403,'Not allowed');return getPub(m[1])});
+route('GET',/^\/api\/publications\/(\w+)$/,['admin','teacher'],async({au,m})=>{if(!canMod(au,mod(m[1]),false))throw E(403,'Not allowed');
+ return q(`select version,label,summary,created_by as by,${ms('created_at')} as at from publications where module=$1 order by version desc limit 100`,[m[1]])});
+route('GET',/^\/api\/publications\/(\w+)\/(\d+)$/,['admin','teacher'],async({au,m})=>{if(!canMod(au,mod(m[1]),false))throw E(403,'Not allowed');const p=await getPub(m[1],m[2]);if(!p)throw E(404,'No such version');return p});
+route('POST',/^\/api\/publish\/(\w+)$/,['admin','teacher'],({au,m,b})=>{if(!canMod(au,mod(m[1]),true))throw E(403,'Not allowed');return savePub(au.username,m[1],b.data,String(b.label||'').slice(0,120))});
+route('POST',/^\/api\/publications\/(\w+)\/(\d+)\/restore$/,['admin'],async({au,m})=>{const p=await getPub(mod(m[1]),m[2]);if(!p)throw E(404,'No such version');return savePub(au.username,m[1],p.data,`Restored v${m[2]}`)});
+// --- student CBCS plans (versioned) ---
+route('GET',/^\/api\/plan$/,['student','admin'],async({au,url})=>{const u=au.role=='admin'&&url.searchParams.get('u')||au.username;
+ return(await q(`select version,data,${ms('created_at')} as at from plans where username=$1 order by version desc limit 1`,[u]))[0]||null});
+route('GET',/^\/api\/plan\/history$/,['student','admin'],({au,url})=>q(`select version,${ms('created_at')} as at from plans where username=$1 order by version desc limit 50`,[au.role=='admin'&&url.searchParams.get('u')||au.username]));
+route('PUT',/^\/api\/plan$/,['student'],async({au,b})=>{if(!b.data||!Array.isArray(b.data.c))throw E(400,'Invalid plan');const c0=check('cbcs',b.data);if(c0.errors.length)throw E(422,'Rejected — '+c0.errors.join('; '));
+ const[{v}]=await q('select coalesce(max(version),0)+1 as v from plans where username=$1',[au.username]);await q('insert into plans(username,version,data) values($1,$2,$3)',[au.username,v,JSON.stringify(b.data)]);await audit(au.username,'saved plan',`v${v}`);return{version:v}});
+// --- per-person views & queries ---
+route('GET',/^\/api\/my$/,'any',async({au})=>{const o={};
+ if(au.roll){const[s]=await q(`select room,row_no as row,seat_no as seat from seat_assignments where pub_id=${lat('exam')} and roll=$1`,[au.roll]);if(s)o.seat={...s,ground:s.room<103}}
+ if(au.team_roll){const[t]=await q(`select team_no from team_members where pub_id=${lat('teams')} and roll=$1`,[au.team_roll]);
+  if(t)o.team={no:t.team_no,members:await q(`select roll,name,skill from team_members where pub_id=${lat('teams')} and team_no=$1 order by roll`,[t.team_no])}}
+ if(au.prof)o.lec=await q(`select subject as sub,room,day as d,hour as h from lectures where pub_id=${lat('tch')} and prof=$1`,[au.prof]);return o});
+route('GET',/^\/api\/search$/,['admin','teacher'],async({url})=>{const r=String(url.searchParams.get('roll')||'');
+ return{seat:(await q(`select room,row_no as row,seat_no as seat from seat_assignments where pub_id=${lat('exam')} and roll=$1`,[r]))[0]||null,team:(await q(`select team_no,name,skill from team_members where pub_id=${lat('teams')} and roll=$1`,[r]))[0]||null}});
+route('GET',/^\/api\/room\/(\d+)$/,['admin'],({m})=>q(`select roll,branch,row_no as row,seat_no as seat from seat_assignments where pub_id=${lat('exam')} and room=$1 order by row_no,seat_no`,[+m[1]]));
+// --- admin: users, requests, audit ---
+route('GET',/^\/api\/users$/,['admin'],async()=>(await q('select * from users where active order by created_at')).map(pubU));
+route('POST',/^\/api\/users$/,['admin'],async({au,b})=>{if(!/^\w{2,30}$/.test(b.u||'')||!b.p)throw E(400,'Invalid username or password');const r=['admin','teacher','student'].includes(b.r)?b.r:'student',id=b.id||null;
+ const x=await q(`insert into users(username,pw_hash,role,name,roll,team_roll,prof) values($1,$2,$3,$4,$5,$6,$7) on conflict(username) do update set pw_hash=$2,role=$3,name=$4,roll=$5,team_roll=$6,prof=$7,active=true where users.active=false returning username`,
+  [b.u,A.hash(String(b.p)),r,b.n||b.u,r=='student'?id:null,r=='student'?id:null,r=='teacher'?id:null]);if(!x.length)throw E(400,'Username already exists');await audit(au.username,'added user',b.u);return{ok:1}});
+route('DELETE',/^\/api\/users\/(\w+)$/,['admin'],async({au,m})=>{if(m[1]==au.username)throw E(400,'Cannot remove yourself');await q('update users set active=false where username=$1',[m[1]]);await audit(au.username,'removed user',m[1]);return{ok:1}});
+route('GET',/^\/api\/req$/,['admin','teacher'],({au})=>q(`select r.id::text as id,u.name as by,r.body as t,r.status as s,${ms('r.created_at')} as at from change_requests r join users u on u.username=r.requested_by ${au.role=='admin'?'':'where r.requested_by=$1'} order by r.created_at desc limit 200`,au.role=='admin'?[]:[au.username]));
+route('POST',/^\/api\/req$/,['teacher','admin'],async({au,b,url})=>{if(!b.t)throw E(400,'Empty request');await q('insert into change_requests(requested_by,body) values($1,$2)',[au.username,String(b.t).slice(0,300)]);await audit(au.username,'change request',String(b.t).slice(0,80));
+ return q(`select r.id::text as id,u.name as by,r.body as t,r.status as s,${ms('r.created_at')} as at from change_requests r join users u on u.username=r.requested_by ${au.role=='admin'?'':'where r.requested_by=$1'} order by r.created_at desc`,au.role=='admin'?[]:[au.username])});
+route('PATCH',/^\/api\/req\/(\d+)$/,['admin'],async({au,m,b})=>{if(!['approved','dismissed'].includes(b.s))throw E(400,'Bad status');const x=await q('update change_requests set status=$1,decided_by=$2,decided_at=now() where id=$3 returning id',[b.s,au.username,m[1]]);if(!x.length)throw E(404,'No such request');await audit(au.username,'request '+b.s,'#'+m[1]);return{ok:1}});
+route('GET',/^\/api\/log$/,['admin'],()=>q(`select ${ms('created_at')} as t, actor||' · '||action||coalesce(' · '||detail,'') as m from audit_log order by id desc limit 60`));
+route('GET',/^\/api\/stats$/,['admin'],async()=>({users:(await q('select count(*)::int n from users where active'))[0].n,modules:await q('select module,max(version)::int as latest,count(*)::int as versions from publications group by module'),pending:(await q("select count(*)::int n from change_requests where status='pending'"))[0].n}));
+// --- backup / restore (disaster recovery on free tiers) ---
+route('GET',/^\/api\/backup$/,['admin'],async({au})=>{await audit(au.username,'backup download');return backup.exportAll()});
+route('POST',/^\/api\/restore$/,['admin'],async({au,b})=>{if(b.app!='zeroform-ai')throw E(400,'Not a ZeroForm backup');const r=await backup.importAll(b);await audit(au.username,'restore',JSON.stringify(r));return r});
+// --- Gemini proxy ---
+route('POST',/^\/api\/key$/,['admin'],async({b})=>{await q('insert into settings(key,value) values($1,$2) on conflict(key) do update set value=$2',['gemini_key',String(b.key||'')]);return{ok:1}});
+route('POST',/^\/api\/extract$/,'any',async({au,b})=>{const key=((await q("select value from settings where key='gemini_key'"))[0]||{}).value||process.env.GEMINI_API_KEY;
+ if(!key)throw E(400,'Gemini key not set — admin: press 🔑 in the workspace, or set GEMINI_API_KEY');
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:b.mime,data:b.data}},{text:String(b.prompt)+' Output only JSON.'}]}],generationConfig:{responseMimeType:'application/json'}})});
+ const j=await r.json();await audit(au.username,'AI scan');return JSON.parse(j.candidates[0].content.parts[0].text)});
+
+const body=req=>new Promise(ok=>{let b=[],n=0;req.on('data',d=>{n+=d.length;if(n<30e6)b.push(d)});req.on('end',()=>{try{ok(JSON.parse(Buffer.concat(b))||{})}catch{ok({})}})});
+const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css'},ORIGIN=process.env.CORS_ORIGIN||'*';
+const send=(res,c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
+const server=http.createServer(async(req,res)=>{
+ res.setHeader('Access-Control-Allow-Origin',ORIGIN);res.setHeader('Access-Control-Allow-Headers','Content-Type,Authorization');res.setHeader('Access-Control-Allow-Methods','GET,POST,PUT,PATCH,DELETE,OPTIONS');
+ if(req.method=='OPTIONS'){res.writeHead(204);return res.end()}
+ const url=new URL(req.url,'http://x'),p=url.pathname;
+ if(!p.startsWith('/api/')){const f=path.join(PUB,p=='/'?'index.html':p);if(!f.startsWith(PUB)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){res.writeHead(404);return res.end('Not found')}
+  res.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream'});return fs.createReadStream(f).pipe(res)}
+ try{const rt=R.find(r=>r.m==req.method&&r.re.test(p));if(!rt)throw E(404,'Unknown endpoint');
+  let au=null;if(rt.roles!='public'){const un=A.verify((req.headers.authorization||'').slice(7));au=un&&(await q('select * from users where username=$1 and active',[un]))[0];
+   if(!au)throw E(401,'Sign in required');if(rt.roles!='any'&&!rt.roles.includes(au.role))throw E(403,'Not allowed')}
+  const b=['POST','PUT','PATCH'].includes(req.method)?await body(req):{};
+  send(res,200,await rt.fn({au,b,url,m:p.match(rt.re),ip:req.socket.remoteAddress}))}
+ catch(e){if(!e.status)console.error(e);send(res,e.status||500,{error:e.status?e.message:'Server error'})}});
+db.init().then(m=>server.listen(PORT,()=>console.log(`ZeroForm AI → http://localhost:${PORT}  (db: ${m})`))).catch(e=>{console.error('DB init failed:',e.message);process.exit(1)});

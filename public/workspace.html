@@ -1,0 +1,194 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZeroForm AI</title>
+<style>
+:root{--bg:#0f1220;--p:#181c2f;--t:#e8eaf6;--m:#8a90b0;--a:#7c8cff;--ok:#3ddc97;--bad:#ff5d6c}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--t)}
+header{display:flex;gap:8px;align-items:center;padding:10px 14px;background:var(--p);flex-wrap:wrap;position:sticky;top:0;z-index:5}
+h1{font-size:17px;margin:0 10px 0 0}h1 b{color:var(--a)}
+button,input{font:inherit;border-radius:8px;border:1px solid #2c3254;background:#222844;color:var(--t);padding:7px 11px}
+button{cursor:pointer}button:hover{border-color:var(--a)}button.on{background:var(--a);color:#fff}
+input{flex:1;min-width:220px}#log{padding:6px 14px;font-size:13px;min-height:28px}
+main{padding:0 14px 30px}.tray{display:flex;flex-wrap:wrap;gap:6px;padding:10px;min-height:52px;border:1px dashed #2c3254;border-radius:10px;margin:8px 0}
+.card{background:#232a4d;border:1px solid #35407a;border-radius:8px;padding:5px 8px;cursor:grab;font-size:12px;user-select:none}
+.card small{display:block;color:var(--m)}.card.lock{border-color:var(--ok)}.card.f{border-left:4px solid #ff8ad8}.card.m{border-left:4px solid #6ec1ff}
+table.g{border-collapse:collapse;width:100%;table-layout:fixed}.g th,.g td{border:1px solid #262d52;padding:3px;height:46px;vertical-align:top}.g th{color:var(--m);font-weight:500;width:70px}
+.g td{min-width:90px}.pods{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.pod{background:var(--p);border:1px solid #2c3254;border-radius:10px;padding:8px;min-height:120px}.pod h4{margin:0 0 6px;display:flex;justify-content:space-between}
+.okc{color:var(--ok)}.bad{color:var(--bad)}.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.room{background:var(--p);padding:8px;border-radius:10px}.seats{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.seat{height:38px;border-radius:6px;font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer;border:2px solid transparent}
+.IT{background:#2f4ea8}.ECE{background:#8a4fa8}.seat.e{background:#1d2240}.seat.bk{background:#444;text-decoration:line-through}.seat.cf{border-color:var(--bad)}
+#cam{position:fixed;inset:0;background:#000c;display:none;place-items:center;z-index:9}#cam>div{background:var(--p);padding:14px;border-radius:12px}video{width:480px;max-width:90vw;border-radius:8px;display:block;margin-bottom:8px}
+@media print{header,#log,.tray{display:none}body{background:#fff;color:#000}.pod,.room{background:#fff;border-color:#999}}
+</style></head><body>
+<header><h1><a id="home" href="index.html" style="color:inherit;text-decoration:none">← Zero<b>Form</b> AI</a></h1>
+<span id="tabs"></span>
+<input id="cmd" placeholder="Type or speak a command…  e.g. Build a 20-credit timetable, avoid 8 AM, keep Friday afternoon free">
+<button id="mic" title="Voice">🎤</button><button onclick="document.getElementById('file').click()">📄 Upload</button><button onclick="openCam()">📷 Scan</button>
+<button onclick="undo()">↶ Undo</button><button onclick="exp()">⬇ Export</button><button id="pubb" onclick="pub()">📢 Publish</button><button onclick="load(mod)">↺ Sample</button><button onclick="setKey()">🔑</button>
+<input type="file" id="file" hidden accept=".csv,.pdf,image/*"></header>
+<div id="log"></div><div id="chips" style="padding:0 14px"></div><main id="main"></main>
+<div id="cam"><div><video id="vid" autoplay playsinline></video><button onclick="snap()">Capture</button> <button onclick="closeCam()">Cancel</button></div></div>
+<script src=config.js></script><script src=auth.js></script>
+<script>
+const $=s=>document.querySelector(s),D=['Mon','Tue','Wed','Thu','Fri'],dn=['mon','tue','wed','thu','fri'];
+let mod='cbcs',dg=null;const S={};
+const log=(m,ok=1)=>{$('#log').textContent=m;$('#log').style.color=ok?'var(--ok)':'var(--bad)'};
+const NW={one:1,two:2,three:3,four:4,five:5,six:6};const num=s=>NW[s]||+s;
+const hr=(n,ap)=>{n=+n;if(ap=='pm'&&n<12)n+=12;if(ap=='am'&&n==12)n=0;return n};
+const dl=(name,txt)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt]));a.download=name;a.click()};
+const grid=(rows,cols,lab,cell)=>`<table class=g><tr><th></th>${cols.map(c=>`<th>${c}</th>`).join('')}</tr>${rows.map(r=>`<tr><th>${lab(r)}</th>${cols.map((_,i)=>`<td ondragover="event.preventDefault()" ondrop="drop(${i},${r})">${cell(i,r)}</td>`).join('')}</tr>`).join('')}</table>`;
+const tray=h=>`<div class=tray ondragover="event.preventDefault()" ondrop="drop(-1,-1)">${h||'<span style="color:var(--m)">Nothing unplaced</span>'}</div>`;
+const dnd=id=>`draggable=true ondragstart="dg='${id}'"`;
+
+/* ============ 1. CBCS ============ */
+const HC=[8,9,10,11,12,13,14,15,16];
+const CB={
+ sample(){const n=[['Machine Learning',4,'core'],['Cloud Computing',4,'core'],['Operating Systems',4,'core'],['Database Systems',4,'core'],['Computer Networks',4,'core'],['NLP (Elective)',3,'elective'],['Deep Learning (Elective)',3,'elective'],['ML Lab',2,'lab'],['Cloud Lab',2,'lab'],['DBMS Lab',2,'lab']];
+  S.cbcs={c:n.map((x,i)=>({id:'c'+i,name:x[0],cr:x[1],type:x[2],d:null,h:null,lock:false})),R:{target:20,avoid:null,free:[]}}},
+ rows(r){S.cbcs.c=r.map((x,i)=>({id:'c'+i,name:x.name,cr:+x.credits||3,type:x.type||'core',d:null,h:null,lock:false}))},
+ prompt:'Return JSON array of {name, credits (number), type: core|elective|lab} for each course/subject.',
+ ok(c,d,h){const s=S.cbcs,R=s.R;if(s.c.some(o=>o!==c&&o.d==d&&o.h==h))return false;if(R.avoid==h&&c.type=='lab')return false;
+  return !R.free.some(f=>f.d==d&&(f.p=='all'||(f.p=='am'?h<12:h>=12)))},
+ parse(t){const R=S.cbcs.R;let k=0,m;
+  if(m=t.match(/(\d+)[- ]credit/)){R.target=+m[1];k=1}
+  if(m=t.match(/avoid\s*(\d+)(?::\d+)?\s*(am|pm)?/)){R.avoid=hr(m[1],m[2]||'am');k=1}
+  if(/free/.test(t)){const re=/(mon|tue|wed|thu|fri)\w*\s*(morning|afternoon)?/g;while(m=re.exec(t)){R.free.push({d:dn.indexOf(m[1]),p:m[2]=='morning'?'am':m[2]=='afternoon'?'pm':'all'});k=1}}
+  return k},
+ auto(){const s=S.cbcs;s.c.forEach(c=>{if(!c.lock){c.d=c.h=null}});let tot=s.c.filter(c=>c.d!=null).reduce((a,c)=>a+c.cr,0);
+  const order=[...s.c].filter(c=>c.d==null).sort((a,b)=>({core:0,elective:1,lab:2}[a.type]-{core:0,elective:1,lab:2}[b.type]));
+  for(const c of order){if(tot+c.cr>s.R.target)continue;let done=0;
+   for(let h of HC){for(let d=0;d<5&&!done;d++)if(CB.ok(c,d,h)){c.d=d;c.h=h;done=1;tot+=c.cr}if(done)break}}
+  return `Timetable built: ${tot}/${s.R.target} credits, zero clashes.`},
+ drop(d,h){const c=S.cbcs.c.find(x=>x.id==dg);if(!c||c.lock)return log('Locked card — click to unlock first',0);
+  if(d<0){c.d=c.h=null;return}const hh=HC[h];if(!CB.ok(c,d,hh))return log('Clash — slot occupied or violates a rule',0);c.d=d;c.h=hh;log('Placed '+c.name)},
+ render(){const s=S.cbcs,tot=s.c.filter(c=>c.d!=null).reduce((a,c)=>a+c.cr,0);
+  const cd=c=>`<div class="card ${c.lock?'lock':''}" ${dnd(c.id)} onclick="lk('${c.id}')">${c.name}<small>${c.cr} cr · ${c.type}${c.lock?' 🔒':''}</small></div>`;
+  return `<h3>CBCS Planner — <span class="${tot>=s.R.target?'okc':'bad'}">${tot}/${s.R.target} credits</span></h3>${tray(s.c.filter(c=>c.d==null).map(cd).join(''))}`+
+  grid(HC.map((_,i)=>i),D,i=>HC[i]+':00',(d,i)=>{const c=s.c.find(c=>c.d==d&&c.h==HC[i]);return c?cd(c):s.R.free.some(f=>f.d==d&&(f.p=='all'||(f.p=='am'?HC[i]<12:HC[i]>=12)))?'<small style=color:var(--m)>free</small>':''})},
+ export(){const p=n=>String(n).padStart(2,'0');let o='BEGIN:VCALENDAR\nVERSION:2.0\n';const base=new Date();base.setDate(base.getDate()-((base.getDay()+6)%7)+7);
+  S.cbcs.c.filter(c=>c.d!=null).forEach(c=>{const x=new Date(base);x.setDate(x.getDate()+c.d);const f=`${x.getFullYear()}${p(x.getMonth()+1)}${p(x.getDate())}`;
+   o+=`BEGIN:VEVENT\nSUMMARY:${c.name}\nDTSTART:${f}T${p(c.h)}0000\nDTEND:${f}T${p(c.h+1)}0000\nRRULE:FREQ=WEEKLY;COUNT=16\nEND:VEVENT\n`});
+  dl('timetable.ics',o+'END:VCALENDAR');window.print()}};
+function lk(id){const c=S.cbcs.c.find(x=>x.id==id);if(c.d!=null){c.lock=!c.lock;render()}}
+
+/* ============ 2. TEAMS ============ */
+const TM={
+ sample(){const sk=['Frontend','Backend','ML'];S.teams={size:4,minF:1,st:Array.from({length:32},(_,i)=>({id:'s'+i,roll:i+1,name:'Student '+(i+1),g:i%3==1||i%7==0?'F':'M',skill:sk[(i*5+(i>>2))%3],t:null}))}},
+ rows(r){S.teams.st=r.map((x,i)=>({id:'s'+i,roll:x.roll,name:x.name,g:(x.gender||'M')[0].toUpperCase(),skill:x.skill||'General',t:null}))},
+ prompt:'Return JSON array of {roll, name, gender: M|F, skill} for each student.',
+ parse(t){const s=S.teams;let m,k=0;if(m=t.match(/teams? of (\w+)/)){s.size=num(m[1]);k=1}
+  if(m=t.match(/at least (\w+) (?:female|girl|woman)/)){s.minF=num(m[1]);k=1}return k},
+ valid(k){const m=S.teams.st.filter(x=>x.t==k),s=S.teams;return{n:m.length,f:m.filter(x=>x.g=='F').length,sk:new Set(m.map(x=>x.skill)).size}},
+ good(k){const v=TM.valid(k),s=S.teams;return v.n<=s.size&&v.f>=s.minF&&v.sk>=Math.min(3,v.n)},
+ auto(){const s=S.teams,n=Math.ceil(s.st.length/s.size);s.st.forEach(x=>x.t=null);
+  const q=[...s.st.filter(x=>x.g=='F'),...s.st.filter(x=>x.g!='F')];
+  q.forEach(x=>{let b=-1,bs=1e9;for(let k=0;k<n;k++){const m=s.st.filter(y=>y.t==k);if(m.length>=s.size)continue;
+   const sc=(m.some(y=>y.skill==x.skill)?100:0)+m.length*10+(x.g=='F'&&m.some(y=>y.g=='F')?500:0);if(sc<bs){bs=sc;b=k}}x.t=b});
+  return `${n} teams of ${s.size}, ≥${s.minF} female each: ${[...Array(n).keys()].filter(TM.good).length}/${n} valid.`},
+ drop(k){const x=S.teams.st.find(y=>y.id==dg);if(!x)return;x.t=k<0?null:k;log(k<0?'Unassigned':`Moved Roll #${x.roll} → Team ${k+1}: `+(TM.good(k)?'✓ rules hold':'✗ rule broken'),k<0||TM.good(k))},
+ render(){const s=S.teams,n=Math.ceil(s.st.length/s.size);const cd=x=>`<div class="card ${x.g=='F'?'f':'m'}" ${dnd(x.id)}>#${x.roll} ${x.name}<small>${x.skill}</small></div>`;
+  return `<h3>Student Arrangement</h3>${tray(s.st.filter(x=>x.t==null).map(cd).join(''))}<div class=pods>${[...Array(n).keys()].map(k=>{const v=TM.valid(k),g=TM.good(k);
+  return `<div class=pod ondragover="event.preventDefault()" ondrop="drop(${k})"><h4>Team ${k+1}<span class="${g?'okc':'bad'}">${g?'✓':'✗'} ${v.n}/${s.size} · ${v.f}F · ${v.sk} skills</span></h4><div style="display:flex;flex-wrap:wrap;gap:5px">${s.st.filter(x=>x.t==k).map(cd).join('')}</div></div>`}).join('')}</div>`},
+ export(){window.print()}};
+
+/* ============ 3. EXAM SEATING ============ */
+const RM=[101,102,103,104];
+const EX={
+ sample(){const st=[];for(let i=1;i<=60;i++){st.push({roll:'IT-'+String(i).padStart(3,'0'),b:'IT'});st.push({roll:'ECE-'+String(i).padStart(3,'0'),b:'ECE'})}
+  S.exam={st,pin:null,seats:RM.flatMap(r=>Array.from({length:30},(_,i)=>({room:r,r:i/6|0,c:i%6,bk:false,s:null})))}},
+ rows(r){S.exam.st=r.map(x=>({roll:x.roll,b:(x.branch||x.roll.split('-')[0]).toUpperCase()}))},
+ prompt:'Return JSON array of {roll, branch} for each candidate (branch like IT or ECE).',
+ parse(t){let m,k=0;if(m=t.match(/roll\s*#?\s*((?:it|ece)-?\d+)/i)){let r=m[1].toUpperCase();if(!r.includes('-'))r=r.replace(/^(IT|ECE)/,'$1-');S.exam.pin=r;k=1}
+  if(/alternat/.test(t))k=1;return k},
+ auto(){const s=S.exam;s.seats.forEach(x=>x.s=null);const P={IT:s.st.filter(x=>x.b=='IT'),ECE:s.st.filter(x=>x.b=='ECE')};
+  s.seats.forEach(x=>{if(x.bk)return;const w=x.c%2?'ECE':'IT',o=w=='IT'?'ECE':'IT';x.s=P[w].shift()||P[o].shift()||null});
+  const left=P.IT.length+P.ECE.length;let msg='';
+  if(s.pin){const a=s.seats.find(x=>x.s&&x.s.roll==s.pin);if(a){const t=s.seats.find(x=>x.room==101&&x.r==0&&!x.bk&&x.s&&x.s.b==a.s.b&&x.c%2==(a.s.b=='IT'?0:1));if(t){[a.s,t.s]=[t.s,a.s];msg=` ${s.pin} on ground-floor front row.`}}}
+  return `Seated ${s.st.length-left}/${s.st.length}.${msg}${left?` ⚠ ${left} unseated (broken desks).`:''} Adjacent conflicts: ${EX.cf()}`},
+ cf(){const s=S.exam.seats;return s.filter((x,i)=>x.s&&EX.bad(i)).length},
+ bad(i){const S_=S.exam.seats,x=S_[i];return x.s&&[-1,1].some(d=>{const y=S_[i+d];return y&&y.room==x.room&&y.r==x.r&&y.s&&y.s.b==x.s.b})},
+ drop(i){const a=S.exam.seats[dg],b=S.exam.seats[i];if(!a||!b||b.bk)return;[a.s,b.s]=[b.s,a.s];log(`Swapped. Adjacent conflicts now: ${EX.cf()}`,EX.cf()==0)},
+ render(){const s=S.exam;return `<h3>Exam Seating — click a desk to mark it broken, drag to swap</h3><div class=rooms>${RM.map(r=>`<div class=room><b>Room ${r}</b> ${r<103?'(ground floor)':''}<div class=seats>${s.seats.map((x,i)=>x.room!=r?'':
+   `<div class="seat ${x.bk?'bk':x.s?x.s.b:'e'} ${EX.bad(i)?'cf':''}" ${x.s?dnd(i):''} ondragover="event.preventDefault()" ondrop="drop(${i})" onclick="brk(${i})">${x.s?x.s.roll:x.bk?'✕':''}</div>`).join('')}</div></div>`).join('')}</div>`},
+ export(){window.print()}};
+function brk(i){snap0();const x=S.exam.seats[i];x.bk=!x.bk;if(x.bk)x.s=null;log(EX.auto())}
+
+/* ============ 4. TEACHER SCHEDULE ============ */
+const HT=[10,11,12,13,14,15,16],ROOMS=[201,202,203,204];
+const TC={
+ sample(){const P=['Sen','Das','Roy','Ghosh','Bose','Dutta','Paul','Saha','Mitra','Basu','Pal','Nandi','Dey','Sarkar'],L=[];
+  P.forEach((p,i)=>{for(let j=0;j<3;j++)L.push({id:'l'+L.length,prof:p,sub:['Algo','OS','AI','Net','DB','ML','Cloud','Sec','Web','Math'][(i+j*3)%10],room:ROOMS[i%4],d:null,h:null})});
+  S.tch={lec:L,R:{from:10,to:17,maxC:2,only:{}}}},
+ rows(r){const L=[];r.forEach((x,i)=>{for(let j=0;j<(+x.hours||2);j++)L.push({id:'l'+L.length,prof:x.prof,sub:x.subject,room:ROOMS[i%4],d:null,h:null})});S.tch.lec=L},
+ prompt:'Return JSON array of {prof, subject, hours (lectures per week, number)}.',
+ parse(t){const R=S.tch.R;let m,k=0;
+  if(m=t.match(/between\s*(\d+)\s*(am|pm)?\s*(?:and|to|-)\s*(\d+)\s*(am|pm)/)){R.from=hr(m[1],m[2]||'am');R.to=hr(m[3],m[4]);k=1}
+  if(m=t.match(/(?:no more than|max(?:imum)?|not more than)\s*(\w+)\s*consecutive|(\w+)\s*consecutive/)){const n=num(m[1]||m[2]);if(n){R.maxC=n;k=1}}
+  if(m=t.match(/prof\.?\s*(\w+)[^.]*?\b(mon|tue|wed|thu|fri)\w*(?:\s*(?:and|,|&)\s*(mon|tue|wed|thu|fri)\w*)*/)){const days=[...t.slice(t.indexOf(m[1])).matchAll(/(mon|tue|wed|thu|fri)/g)].map(x=>dn.indexOf(x[1]));
+   R.only[m[1][0].toUpperCase()+m[1].slice(1)]=days;k=1}return k},
+ try(l,d,h){const s=S.tch,R=s.R,o=s.lec.filter(x=>x!==l&&x.d==d&&x.h==h);
+  if(h<R.from||h>=R.to)return'outside working hours';
+  const od=R.only[l.prof];if(od&&!od.includes(d))return`Prof. ${l.prof} only on ${od.map(x=>D[x]).join('/')}`;
+  if(o.some(x=>x.prof==l.prof))return'teacher double-booked';
+  const used=o.map(x=>x.room),room=used.includes(l.room)?ROOMS.find(r=>!used.includes(r)):l.room;if(!room)return'no free room';
+  const hs=new Set(s.lec.filter(x=>x!==l&&x.prof==l.prof&&x.d==d).map(x=>x.h));hs.add(h);let run=0,best=0;for(let t=0;t<24;t++){run=hs.has(t)?run+1:0;best=Math.max(best,run)}
+  if(best>R.maxC)return`more than ${R.maxC} consecutive`;l.room=room;return null},
+ auto(){const s=S.tch;s.lec.forEach(l=>l.d=l.h=null);let i=0;
+  for(const l of s.lec){let done=0;for(let k=0;k<5&&!done;k++){const d=(i+k)%5;for(const h of HT){if(!TC.try(l,d,h)){l.d=d;l.h=h;done=1;break}}}i++}
+  const u=s.lec.filter(l=>l.d==null).length;return `Master timetable: ${s.lec.length-u}/${s.lec.length} lectures placed, zero teacher/room double-bookings.${u?` ${u} unplaced.`:''}`},
+ drop(d,h){const l=S.tch.lec.find(x=>x.id==dg);if(!l)return;if(d<0){l.d=l.h=null;return}const e=TC.try(l,d,HT[h]);
+  if(e){log('Blocked: '+e,0);return}l.d=d;l.h=HT[h];log(`Moved ${l.prof}'s ${l.sub} to ${D[d]} ${l.h}:00 (Room ${l.room}) — no clashes`)},
+ render(){const s=S.tch,cd=l=>`<div class=card ${dnd(l.id)}>Prof. ${l.prof}<small>${l.sub} · ${l.room}</small></div>`;
+  return `<h3>Teacher Schedule (${s.R.from}:00–${s.R.to}:00, max ${s.R.maxC} consecutive)</h3>${tray(s.lec.filter(l=>l.d==null).map(cd).join(''))}`+
+  grid(HT.map((_,i)=>i),D,i=>HT[i]+':00',(d,i)=>s.lec.filter(l=>l.d==d&&l.h==HT[i]).map(cd).join(''))},
+ export(){dl('master-timetable.csv','prof,subject,room,day,hour\n'+S.tch.lec.filter(l=>l.d!=null).map(l=>[l.prof,l.sub,l.room,D[l.d],l.h].join(',')).join('\n'));}};
+
+/* ============ shell ============ */
+const M={cbcs:CB,teams:TM,exam:EX,tch:TC},N={cbcs:'1 · CBCS',teams:'2 · Teams',exam:'3 · Exam Seating',tch:'4 · Teacher Schedule'};
+$('#tabs').innerHTML=Object.keys(N).map(k=>`<button id="t_${k}" onclick="go('${k}')">${N[k]}</button>`).join('');
+function go(k){mod=k;if(!S[k]){M[k].sample();const p=ZF.get(pk(k));if(p)S[k]=p.data}Object.keys(N).forEach(x=>$('#t_'+x).classList.toggle('on',x==k));render();chips()}
+function load(k){M[k].sample();render();log('Sample data loaded')}
+function render(){$('#main').innerHTML=M[mod].render()}
+function drop(a,b){snap0();M[mod].drop(a,b);render();dg=null}
+const H=[];function snap0(){H.push([mod,JSON.stringify(S[mod])]);if(H.length>40)H.shift()}
+function undo(){const h=H.pop();if(!h)return log('Nothing to undo',0);mod=h[0];S[mod]=JSON.parse(h[1]);go(mod);log('Undone ↶')}
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key=='z'&&e.target.tagName!='INPUT'){e.preventDefault();undo()}});
+const CH={cbcs:['Build a 20-credit timetable, avoid 8 AM labs, keep Friday afternoon free','Build an 18 credit timetable and keep Monday free'],teams:['Arrange all students into teams of 4 with at least one female member','Make teams of 5 with at least two female members'],exam:['Seat IT and ECE students in alternating columns across rooms 101 to 104 and put roll IT-042 on a ground floor front row'],tch:['Schedule all lectures between 10 AM and 5 PM, no more than two consecutive classes, and keep Prof. Sen only on Monday and Wednesday']};
+function chips(){$('#chips').innerHTML=CH[mod].map(t=>`<button style="margin:0 6px 6px 0" data-t="${t}" onclick="$('#cmd').value=this.dataset.t;run(this.dataset.t)">💬 ${t}</button>`).join('')}
+function docOut(){if(mod=='cbcs')return CB.export();
+ const css='<style>body{font:13px system-ui;margin:24px}h1{font-size:18px}table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #888;padding:4px 6px;text-align:left;vertical-align:top}.pb{page-break-after:always}.s{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.s div{border:1px solid #888;padding:10px 2px;text-align:center;font-size:12px}</style>';
+ const T=(hs,f)=>`<table><tr><th></th>${D.map(d=>`<th>${d}</th>`).join('')}</tr>${hs.map(x=>`<tr><th>${x}:00</th>${D.map((_,d)=>`<td>${f(d,x)}</td>`).join('')}</tr>`).join('')}</table>`;let h='';
+ if(mod=='exam')RM.forEach(r=>{const ss=S.exam.seats.filter(x=>x.room==r);
+  h+=`<div class=pb><h1>Room ${r} — Seating Chart ${r<103?'(ground floor)':''}</h1><div class=s>${ss.map(x=>`<div>${x.bk?'✕ unavailable':x.s?x.s.roll:'—'}</div>`).join('')}</div></div>`;
+  h+=`<div class=pb><h1>Room ${r} — Invigilator Attendance</h1><table><tr><th>#</th><th>Roll</th><th>Seat</th><th>Signature</th></tr>${ss.filter(x=>x.s).map((x,i)=>`<tr><td>${i+1}</td><td>${x.s.roll}</td><td>R${x.r+1}-S${x.c+1}</td><td></td></tr>`).join('')}</table><p>Invigilator: ____________________</p></div>`});
+ if(mod=='teams'){const s=S.teams;h='<h1>Team Roster</h1>'+[...Array(Math.ceil(s.st.length/s.size)).keys()].map(k=>`<h3>Team ${k+1}</h3><table><tr><th>Roll</th><th>Name</th><th>Gender</th><th>Skill</th></tr>${s.st.filter(x=>x.t==k).map(x=>`<tr><td>${x.roll}</td><td>${x.name}</td><td>${x.g}</td><td>${x.skill}</td></tr>`).join('')}</table>`).join('')}
+ if(mod=='tch'){const L=S.tch.lec;h=`<div class=pb><h1>Master Department Timetable</h1>${T(HT,(d,x)=>L.filter(l=>l.d==d&&l.h==x).map(l=>`${l.prof} · ${l.sub} · ${l.room}`).join('<br>'))}</div>`+[...new Set(L.map(l=>l.prof))].map(p=>`<div class=pb><h1>Prof. ${p} — Weekly Routine</h1>${T(HT,(d,x)=>L.filter(l=>l.prof==p&&l.d==d&&l.h==x).map(l=>`${l.sub}<br>Room ${l.room}`).join(''))}</div>`).join('');TC.export()}
+ const w=open('','_blank');if(!w)return log('Allow pop-ups to export',0);w.document.write('<html><head><title>ZeroForm export</title>'+css+'</head><body>'+h+'</body></html>');w.document.close();setTimeout(()=>w.print(),400)}
+function exp(){docOut()}
+function run(txt){snap0();const t=txt.toLowerCase();if(!M[mod].parse(t)&&!/arrange|build|schedule|seat|make|assign|form/.test(t))return log('Could not understand — try rephrasing',0);log(M[mod].auto());render()}
+$('#cmd').addEventListener('keydown',e=>{if(e.key=='Enter'){run(e.target.value)}});
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$('#mic').onclick=()=>{if(!SR)return log('Voice needs Chrome/Edge — use the text box',0);const r=new SR();r.lang='en-IN';r.onresult=e=>{const t=e.results[0][0].transcript;$('#cmd').value=t;run(t)};r.onerror=e=>log('Mic error: '+e.error,0);r.start();log('Listening…')};
+
+/* ---- vision (Gemini) + CSV ---- */
+function setKey(){const k=prompt('Gemini API key (stored on the server, admin only):');if(k)ZF.api('/api/key',{key:k}).then(()=>log('Key saved on server'),e=>log(e.message,0))}
+const b64=f=>new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result.split(',')[1]);x.readAsDataURL(f)});
+async function ingest(f){
+ try{let rows;
+  if(/\.csv$/i.test(f.name)){const L=(await f.text()).trim().split(/\r?\n/).map(l=>l.split(',').map(x=>x.trim()));const h=L.shift().map(x=>x.toLowerCase());rows=L.map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]])))}
+  else{log('AI is reading the document…');rows=await ZF.api('/api/extract',{mime:f.type||'application/pdf',data:await b64(f),prompt:M[mod].prompt})}
+  snap0();M[mod].rows(rows);render();log(`Extracted ${rows.length} records into cards. Now speak a command.`)}
+ catch(e){log('Could not read file: '+e.message,0)}}
+$('#file').onchange=e=>e.target.files[0]&&ingest(e.target.files[0]);
+document.body.ondragover=e=>e.preventDefault();document.body.ondrop=e=>{if(e.dataTransfer.files[0]){e.preventDefault();ingest(e.dataTransfer.files[0])}};
+let stream;async function openCam(){try{stream=await navigator.mediaDevices.getUserMedia({video:true});$('#vid').srcObject=stream;$('#cam').style.display='grid'}catch(e){log('Camera unavailable: '+e.message,0)}}
+function closeCam(){stream&&stream.getTracks().forEach(t=>t.stop());$('#cam').style.display='none'}
+function snap(){const v=$('#vid'),c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);closeCam();c.toBlob(b=>ingest(new File([b],'scan.jpg',{type:'image/jpeg'})),'image/jpeg',.9)}
+ZF.boot(['admin','teacher','student'],['zf_pub_cbcs','zf_pub_teams','zf_pub_exam','zf_pub_tch','zf_cbcs_{u}']).then(async U=>{
+window.U=U;const AL={admin:['cbcs','teams','exam','tch'],teacher:['teams'],student:['cbcs']}[U.r];
+window.pk=k=>k=='cbcs'&&U.r=='student'?'zf_cbcs_'+U.u:'zf_pub_'+k;
+Object.keys(N).forEach(k=>{if(!AL.includes(k))$('#t_'+k).style.display='none'});
+$('#home').href=U.r+'.html';if(U.r=='student')$('#pubb').textContent='💾 Save';if(U.r!='admin')$('button[onclick="setKey()"]').style.display='none';
+window.pub=async()=>{const lb=U.r=='student'?'':(prompt('Label for this version (optional):','')||'');try{const r=await ZF.set(pk(mod),{at:Date.now(),by:U.n,data:S[mod]},lb);log('Saved ✓ version '+r.version+' — visible in the portals.'+(r.warnings&&r.warnings.length?' ⚠ '+r.warnings.length+' warning(s): '+r.warnings[0]:''),!(r.warnings&&r.warnings.length))}catch(e){log(e.message,0)}};
+const q=new URLSearchParams(location.search).get('m'),vv=new URLSearchParams(location.search).get('v');if(vv&&q&&AL.includes(q)&&U.r!='student'){try{ZF.C['zf_pub_'+q]=await ZF.api(`/api/publications/${q}/${vv}`)}catch(e){}}go(AL.includes(q)?q:AL[0]);log('Load a file/scan, then type or speak a command. Press Publish when done.')});
+</script></body></html>

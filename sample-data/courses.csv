@@ -1,0 +1,12 @@
+name,credits,type
+Machine Learning,4,core
+Cloud Computing,4,core
+Operating Systems,4,core
+Database Systems,4,core
+Computer Networks,4,core
+NLP (Elective),3,elective
+Deep Learning (Elective),3,elective
+Compiler Design (Elective),3,elective
+ML Lab,2,lab
+Cloud Lab,2,lab
+DBMS Lab,2,lab

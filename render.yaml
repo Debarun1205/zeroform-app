@@ -1,0 +1,22 @@
+# Render Blueprint: API only (Postgres lives on Neon — Render's free Postgres expires after 30 days).
+services:
+  - type: web
+    name: zeroform-api
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=optional --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SEED_DEMO
+        value: "false"
+      - key: CORS_ORIGIN
+        value: "*"
+      - key: GEMINI_API_KEY
+        sync: false

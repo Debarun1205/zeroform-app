@@ -1,0 +1,26 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Admin · ZeroForm AI</title><link rel=stylesheet href=portal.css></head><body>
+<main><div class=c><h3>Workspaces</h3><div class=g4 id=mods></div><p class=m>Build in a workspace, then press 📢 Publish — students and teachers see it instantly.</p></div>
+<div class=g4 id=stats></div>
+<div class=c><h3>Version history</h3><div class=g4 id=hist></div><p class=m>Every publish is kept forever. Open a version in the workspace, or restore it as the newest version.</p></div>
+<div class=c><h3>Lookup</h3><input id=qq placeholder="roll, e.g. IT-042"> <button onclick=find()>Find</button> <input id=rm placeholder="room" size=6> <button onclick=room()>Room list</button><p id=qr class=m></p></div>
+<div class=c><h3>Teacher change requests</h3><table id=reqs></table></div>
+<div class=c><h3>Users</h3><table id=users></table><p><input id=nu placeholder=username size=9> <input id=np placeholder=password size=9> <input id=nn placeholder="full name"> <input id=nr placeholder="admin/teacher/student" size=18> <input id=ni placeholder="roll or prof surname" size=18> <button onclick=add()>Add</button></p></div>
+<div class=c><h3>Activity</h3><table id=log></table><p><button onclick=backup()>⬇ Download backup</button> <span class=m>Restore: <code>npm run restore -- file.json</code> or POST /api/restore.</span></p></div></main>
+<script src=config.js></script><script src=auth.js></script><script>
+let me;ZF.boot(['admin'],['zf_pub_cbcs','zf_pub_teams','zf_pub_exam','zf_pub_tch']).then(m=>{me=m;ZF.nav(m);R();hist()});const $=s=>document.querySelector(s),MODS={cbcs:'CBCS Planner',teams:'Student Teams',exam:'Exam Seating',tch:'Teacher Schedule'};
+function R(){const U=ZF.users(),L=ZF.get('zf_log')||[],Q=ZF.get('zf_req')||[],pub=Object.keys(MODS).filter(k=>ZF.get('zf_pub_'+k)).length;
+$('#mods').innerHTML=Object.keys(MODS).map(k=>{const p=ZF.get('zf_pub_'+k);return `<div class=c style="background:#1d2240"><b>${MODS[k]}</b><p class="${p?'ok':'m'}">${p?'● Published '+new Date(p.at).toLocaleString():'○ Not published'}</p><a class=b href="workspace.html?m=${k}">Open workspace</a></div>`}).join('');
+$('#stats').innerHTML=[['Users',U.length],['Published modules',pub+'/4'],['Pending requests',Q.filter(q=>q.s=='pending').length]].map(a=>`<div class=c><div class=m>${a[0]}</div><div class=big>${a[1]}</div></div>`).join('');
+$('#reqs').innerHTML=Q.length?Q.map((q,i)=>`<tr><td>${q.by}</td><td>${q.t}</td><td class="${q.s=='approved'?'ok':q.s=='pending'?'':'bad'}">${q.s}</td><td>${q.s=='pending'?`<button onclick="rs(${i},'approved')">Approve</button> <button onclick="rs(${i},'dismissed')">Dismiss</button>`:''}</td></tr>`).join(''):'<tr><td class=m>No requests</td></tr>';
+$('#users').innerHTML='<tr><th>User</th><th>Name</th><th>Role</th><th>Roll/Prof</th><th></th></tr>'+U.map((u,i)=>`<tr><td>${u.u}</td><td>${u.n}</td><td>${u.r}</td><td>${u.roll||u.prof||''}</td><td>${u.u=='admin'?'':`<button onclick="del(${i})">✕</button>`}</td></tr>`).join('');
+$('#log').innerHTML=L.slice(0,15).map(l=>`<tr><td class=m width=110>${new Date(l.t).toLocaleTimeString()}</td><td>${l.m}</td></tr>`).join('')}
+async function refresh(){ZF.C.zf_users=await ZF.api('/api/users');ZF.C.zf_req=await ZF.api('/api/req');ZF.C.zf_log=await ZF.api('/api/log');R()}
+function rs(i,s){ZF.api('/api/req/'+ZF.get('zf_req')[i].id,{s},'PATCH').then(refresh)}
+function del(i){ZF.api('/api/users/'+ZF.users()[i].u,null,'DELETE').then(refresh)}
+function add(){if(!nu.value||!np.value)return;ZF.api('/api/users',{u:nu.value,p:np.value,n:nn.value,r:nr.value||'student',id:ni.value}).then(()=>{nu.value=np.value=nn.value=nr.value=ni.value='';refresh()},e=>alert(e.message))}
+async function backup(){const d=await ZF.api('/api/backup'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='zeroform-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click()}
+async function hist(){const o=[];for(const k in MODS){const L=await ZF.api('/api/publications/'+k).catch(()=>[]);o.push(`<div class=c style="background:#1d2240"><b>${MODS[k]}</b><table>${L.slice(0,6).map(v=>`<tr><td>v${v.version}</td><td>${v.label||''}<br><span class=m>${v.summary||''} · ${v.by||''} · ${new Date(v.at).toLocaleString()}</span></td><td><a class=b href="workspace.html?m=${k}&v=${v.version}">Open</a> <button onclick="rest('${k}',${v.version})">Restore</button></td></tr>`).join('')||'<tr><td class=m>No versions yet</td></tr>'}</table></div>`)}$('#hist').innerHTML=o.join('')}
+async function rest(k,v){await ZF.api(`/api/publications/${k}/${v}/restore`,{});await refresh();hist()}
+async function find(){const r=await ZF.api('/api/search?roll='+encodeURIComponent(qq.value)).catch(e=>({err:e.message}));$('#qr').textContent=r.err||(r.seat?`Room ${r.seat.room}, row ${r.seat.row}, seat ${r.seat.seat}`:'no seat')+' · '+(r.team?`Team ${r.team.team_no}`:'no team')}
+async function room(){const r=await ZF.api('/api/room/'+rm.value).catch(e=>({err:e.message}));$('#qr').textContent=r.err||r.map(x=>`${x.roll} (R${x.row}·S${x.seat})`).join(', ')||'empty'}
+</script></body></html>
