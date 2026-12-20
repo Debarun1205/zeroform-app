@@ -38,8 +38,16 @@
 <div class=sec-h><span>Library Resources</span><span class=cnt>2</span></div>
 <div class=c id="sec-lib"><h3>📚 Title Search &amp; Accession Status</h3><table id="books-tb"></table></div>
 
-<div class=sec-h><span>Media &amp; Campus Life</span><span class=cnt>1</span></div>
+<div class=sec-h><span>Media &amp; Campus Life</span><span class=cnt>2</span></div>
 <div class=c id="sec-ev"><h3>🎉 Campus Events &amp; Voting</h3><table id="ev-tb"></table></div>
+<div class=c id="sec-web3"><h3><span>⛓ Soulbound Badges &amp; Wallet Proofs</span><span id="st-w3-badge" class="pill muted">No wallet</span></h3>
+  <div class=row-inline style="margin-bottom:10px">
+    <button type=button class=primary onclick="claimBadge()">🏅 Claim ≥75% Attendance Proof</button>
+    <button type=button onclick="linkStudentWallet()">Link MetaMask wallet</button>
+    <a class=b href="/verify.html" target="_blank">Public verifier</a>
+  </div>
+  <table id="bd-tb"></table>
+</div>
 </main>
 <script src=config.js></script><script src=auth.js></script><script>
 const $=s=>document.querySelector(s);let ME;
@@ -69,10 +77,20 @@ async function sendFeedback(){
  try{await ZF.api('/api/feedback',{prof,subject,rating,comment});$('#fb-prof').value=$('#fb-sub').value=$('#fb-cmt').value='';ZF.toast('Feedback submitted anonymously','ok');loadCampus()}
  catch(e){ZF.toast(e.message,'bad')}}
 async function reserveBook(id){try{await ZF.api(`/api/library/${id}/toggle`,{});ZF.toast('Book reserved','ok');loadCampus()}catch(e){ZF.toast(e.message,'bad')}}
-async function voteEvent(id){try{await ZF.api(`/api/events/${id}/vote`,{});ZF.toast('Vote recorded','ok');loadCampus()}catch(e){ZF.toast(e.message,'bad')}}
+async function voteEvent(id){try{const r=await ZF.api(`/api/events/${id}/vote`,{});ZF.toast(r.alreadyVoted?'Already voted — receipt saved':`Vote recorded! Receipt ${r.receiptHash.slice(0,10)}…`,'ok');loadCampus()}catch(e){ZF.toast(e.message,'bad')}}
+async function loadBadges(){const[bds,w3]=await Promise.all([ZF.api('/api/web3/badges').catch(()=>[]),ZF.api('/api/web3/status').catch(()=>null)]);
+ if(w3&&w3.wallet){$('#st-w3-badge').className='pill ok';$('#st-w3-badge').textContent=w3.wallet.slice(0,6)+'…'+w3.wallet.slice(-4)}
+ $('#bd-tb').innerHTML=bds.length?'<tr><th>Badge</th><th>Proof</th><th></th></tr>'+bds.map(b=>`<tr><td><b>${ZF.esc(b.title)}</b><br><span class=m style="font-size:12px">${ZF.esc(b.description)}</span></td><td><code>${ZF.esc(b.hash.slice(0,12))}…</code></td><td><a class=b href="/verify.html?hash=${encodeURIComponent(b.hash)}" target="_blank">Verify</a></td></tr>`).join(''):'<tr><td class=m>No Soulbound badges claimed yet.</td></tr>'}
+async function claimBadge(){try{const r=await ZF.api('/api/web3/badges/claim',{});ZF.toast(`Claimed! Proof ${r.hash.slice(0,10)}…`,'ok');loadBadges()}catch(e){ZF.toast(e.message,'bad')}}
+async function linkStudentWallet(){if(!window.ethereum)return ZF.toast('Install MetaMask to link a wallet','bad');
+ try{const[addr]=await window.ethereum.request({method:'eth_requestAccounts'});
+  const ch=await ZF.api('/api/web3/nonce',{});
+  const sig=await window.ethereum.request({method:'personal_sign',params:[ch.message,addr]});
+  await ZF.api('/api/web3/link',{address:addr,nonce:ch.nonce,signature:sig});
+  ZF.toast('Wallet linked!','ok');loadBadges()}catch(e){ZF.toast(e.message||'Cancelled','bad')}}
 ZF.boot(['student'],['zf_cbcs_{u}']).then(async me=>{ME=me;ZF.nav(me);const Y=await ZF.api('/api/my').catch(()=>({})),C=ZF.get('zf_cbcs_'+me.u);
  $('#seat').innerHTML=Y.seat?`<div class=big>Room ${Y.seat.room}</div><p>Row ${Y.seat.row}, Seat ${Y.seat.seat} ${Y.seat.ground?'· ground floor':''}</p><span class=m>Roll ${ZF.esc(me.roll)}</span>`:'<p class=m>Seating not published yet.</p>';
  $('#team').innerHTML=Y.team?`<div class=big>Team ${Y.team.no}</div><p>${Y.team.members.map(x=>`#${ZF.esc(x.roll)} ${ZF.esc(x.name)} <span class=m>(${ZF.esc(x.skill)})</span>`).join('<br>')}</p>`:'<p class=m>No team assigned yet.</p>';
  $('#tt').innerHTML=C?ZF.grid([8,9,10,11,12,13,14,15,16],(d,h)=>C.data.c.filter(c=>c.d==d&&c.h==h).map(c=>`<b>${ZF.esc(c.name)}</b><br><span class=m>${ZF.esc(c.cr)} cr</span>`).join('')):'<p class=m>You have not saved a timetable yet — open the planner and press Save.</p>';
- loadCampus()});
+ loadCampus();loadBadges()});
 </script></body></html>

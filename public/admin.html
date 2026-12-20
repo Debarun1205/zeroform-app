@@ -14,6 +14,13 @@
     <div class="row-inline"><select id="ad-nt-cat" aria-label="Category"><option value="academic">Academic</option><option value="exam">Exam</option><option value="event">Event</option><option value="fee">Fee</option><option value="placement">Placement</option></select><button type=button class=primary onclick="postAdNotice()">Publish</button></div>
   </div>
   <div class=c><h3><span>📊 Campus Summary</span></h3><div id="ad-campus" class=m>Loading…</div></div>
+</div>
+<div class=c id="sec-web3"><h3><span>⛓ Web3 Registry &amp; Proof Certificates</span><span id="w3-badge" class="pill muted">…</span></h3>
+  <div id="w3-stat" class=m style="margin-bottom:10px">Checking registry status…</div>
+  <div class=row-inline>
+    <a class=b href="/verify.html" target="_blank">Open public verifier</a>
+    <button type=button onclick="linkWallet()">Connect &amp; link wallet (MetaMask)</button>
+  </div>
 </div></main>
 <script src=config.js></script><script src=auth.js></script><script>
 let me;ZF.boot(['admin'],['zf_pub_cbcs','zf_pub_teams','zf_pub_exam','zf_pub_tch']).then(m=>{me=m;ZF.nav(m);R();hist()});const $=s=>document.querySelector(s),MODS={cbcs:'CBCS Planner',teams:'Student Teams',exam:'Exam Seating',tch:'Teacher Schedule'};
@@ -28,13 +35,23 @@ function rs(i,s){ZF.api('/api/req/'+ZF.get('zf_req')[i].id,{s},'PATCH').then(ref
 function del(i){ZF.api('/api/users/'+ZF.users()[i].u,null,'DELETE').then(refresh)}
 function add(){if(!nu.value||!np.value)return;ZF.api('/api/users',{u:nu.value,p:np.value,n:nn.value,r:nr.value||'student',id:ni.value}).then(()=>{nu.value=np.value=nn.value=nr.value=ni.value='';refresh()},e=>alert(e.message))}
 async function backup(){const d=await ZF.api('/api/backup'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='zeroform-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click()}
-async function hist(){const o=[];for(const k in MODS){const L=await ZF.api('/api/publications/'+k).catch(()=>[]);o.push(`<div class="c sub"><b>${MODS[k]}</b><table>${L.slice(0,6).map(v=>`<tr><td>v${v.version}</td><td>${ZF.esc(v.label||'')}<br><span class=m>${ZF.esc(v.summary||'')} · ${ZF.esc(v.by||'')} · ${new Date(v.at).toLocaleString()}</span></td><td><a class=b href="workspace.html?m=${k}&v=${v.version}">Open</a> <button onclick="rest('${k}',${v.version})">Restore</button></td></tr>`).join('')||'<tr><td class=m>No versions yet</td></tr>'}</table></div>`)}$('#hist').innerHTML=o.join('')}
+async function hist(){const o=[];for(const k in MODS){const L=await ZF.api('/api/publications/'+k).catch(()=>[]);o.push(`<div class="c sub"><b>${MODS[k]}</b><table>${L.slice(0,6).map(v=>`<tr><td>v${v.version}</td><td>${ZF.esc(v.label||'')}<br><span class=m>${ZF.esc(v.summary||'')} · ${ZF.esc(v.by||'')} · ${new Date(v.at).toLocaleString()}</span>${v.hash?`<br><a href="/verify.html?hash=${encodeURIComponent(v.hash)}" target="_blank" style="font-size:12px">🔗 Verify ${v.hash.slice(0,10)}…</a>`:''}${v.anchorTx?` <span class="pill ok">⛓ anchored</span>`:''}</td><td><a class=b href="workspace.html?m=${k}&v=${v.version}">Open</a> <button onclick="rest('${k}',${v.version})">Restore</button>${v.hash&&!v.anchorTx?` <button onclick="anchorVer('${k}',${v.version})">Anchor</button>`:''}</td></tr>`).join('')||'<tr><td class=m>No versions yet</td></tr>'}</table></div>`)}$('#hist').innerHTML=o.join('')}
+async function anchorVer(k,v){const tx=prompt('Paste Base Sepolia / Polygon Amoy tx hash (0x… 64 hex chars) from ZeroFormRegistry.anchor():');if(!tx)return;
+ try{const r=await ZF.api(`/api/publications/${k}/${v}/anchor`,{txHash:tx.trim(),chain:'base-sepolia'});ZF.toast('Anchored on '+r.chain,'ok');hist();loadCampusAdmin()}catch(e){ZF.toast(e.message,'bad')}}
+async function linkWallet(){if(!window.ethereum)return ZF.toast('Install MetaMask to link a wallet','bad');
+ try{const[addr]=await window.ethereum.request({method:'eth_requestAccounts'});
+  const ch=await ZF.api('/api/web3/nonce',{});
+  const sig=await window.ethereum.request({method:'personal_sign',params:[ch.message,addr]});
+  await ZF.api('/api/web3/link',{address:addr,nonce:ch.nonce,signature:sig});
+  ZF.toast('Wallet linked: '+addr.slice(0,10)+'…','ok');loadCampusAdmin()}catch(e){ZF.toast(e.message||'Wallet link cancelled','bad')}}
 async function rest(k,v){await ZF.api(`/api/publications/${k}/${v}/restore`,{});await refresh();hist()}
 async function find(){const r=await ZF.api('/api/search?roll='+encodeURIComponent(qq.value)).catch(e=>({err:e.message}));$('#qr').textContent=r.err||(r.seat?`Room ${r.seat.room}, row ${r.seat.row}, seat ${r.seat.seat}`:'no seat')+' · '+(r.team?`Team ${r.team.team_no}`:'no team')}
 async function room(){const r=await ZF.api('/api/room/'+rm.value).catch(e=>({err:e.message}));$('#qr').textContent=r.err||r.map(x=>`${x.roll} (R${x.row}·S${x.seat})`).join(', ')||'empty'}
-async function loadCampusAdmin(){const[att,fb,cp]=await Promise.all([ZF.api('/api/attendance').catch(()=>({overallPct:0,records:[]})),ZF.api('/api/feedback').catch(()=>[]),ZF.api('/api/campus').catch(()=>({notices:[],events:[],books:[]}))]);
+async function loadCampusAdmin(){const[att,fb,cp,w3]=await Promise.all([ZF.api('/api/attendance').catch(()=>({overallPct:0,records:[]})),ZF.api('/api/feedback').catch(()=>[]),ZF.api('/api/campus').catch(()=>({notices:[],events:[],books:[]})),ZF.api('/api/web3/status').catch(()=>null)]);
  const avg=fb.length?(fb.reduce((a,x)=>a+x.rating,0)/fb.length).toFixed(1):'—';
- $('#ad-campus').innerHTML=`<p style="margin:4px 0"><b>Attendance:</b> ${att.records.length} record(s) · ${att.overallPct}% overall</p><p style="margin:4px 0"><b>Feedback:</b> ${fb.length} review(s) · ★ ${avg}/5</p><p style="margin:4px 0"><b>Notices:</b> ${cp.notices.length} active · <b>Books:</b> ${cp.books.length} · <b>Events:</b> ${cp.events.length}</p>`}
+ $('#ad-campus').innerHTML=`<p style="margin:4px 0"><b>Attendance:</b> ${att.records.length} record(s) · ${att.overallPct}% overall</p><p style="margin:4px 0"><b>Feedback:</b> ${fb.length} review(s) · ★ ${avg}/5</p><p style="margin:4px 0"><b>Notices:</b> ${cp.notices.length} active · <b>Books:</b> ${cp.books.length} · <b>Events:</b> ${cp.events.length}</p>`;
+ if(w3){$('#w3-badge').className='pill '+(w3.wallet?'ok':'muted');$('#w3-badge').textContent=w3.wallet?w3.wallet.slice(0,6)+'…'+w3.wallet.slice(-4):'No wallet linked';
+  $('#w3-stat').textContent=`${w3.anchored}/${w3.publications} publication(s) anchored on-chain · ${w3.badges} Soulbound badge(s) · ${w3.signedVotes} deduplicated event vote(s)`}}
 async function postAdNotice(){const title=$('#ad-nt-title').value.trim(),body=$('#ad-nt-body').value.trim(),category=$('#ad-nt-cat').value;
  if(!title||!body)return ZF.toast('Enter title and message','bad');
  try{await ZF.api('/api/notices',{title,body,category});$('#ad-nt-title').value=$('#ad-nt-body').value='';ZF.toast('Notice published','ok');loadCampusAdmin()}catch(e){ZF.toast(e.message,'bad')}}

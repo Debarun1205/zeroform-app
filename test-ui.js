@@ -152,5 +152,6 @@ async function open(file,auth){const vc=new VirtualConsole();vc.on('jsdomError',
  const aw=await open('admin.html',A);await until(()=>/teacher/.test(text(aw,'#users')));
  aw.eval("ZF.filterRows('teacher','#users tr')");
  t('admin dashboard search bar filters user rows',aw.document.querySelectorAll('#users tr').length>1&&[...aw.document.querySelectorAll('#users tr')].slice(1).some(r=>r.style.display=='none'));
+ const vfPage=await open('verify.html');t('public verify page renders cleanly',/Tamper-Evident Certificate Verifier/.test(text(vfPage,'body')));
  t('no uncaught script errors in any page',errs.length==0);if(errs.length)console.log(errs.slice(0,5));
  }catch(e){console.log('ERROR',e.stack);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

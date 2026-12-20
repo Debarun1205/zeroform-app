@@ -84,3 +84,40 @@ create table if not exists placements(
  drive_date text not null, eligibility text not null default 'All eligible',
  status text not null default 'open',
  created_at timestamptz not null default now());
+
+-- Web3 & tamper-evident proof tables/columns (additive & idempotent — safe for live Neon Postgres)
+alter table users add column if not exists wallet_address text;
+alter table publications add column if not exists content_hash text;
+alter table publications add column if not exists anchor_tx text;
+alter table publications add column if not exists anchor_chain text;
+alter table publications add column if not exists anchored_by text;
+
+create table if not exists web3_nonces(
+ nonce text primary key,
+ purpose text not null default 'link',
+ username text references users(username),
+ created_at timestamptz not null default now());
+
+create table if not exists web3_badges(
+ id bigserial primary key,
+ username text not null references users(username),
+ badge_key text not null,
+ title text not null,
+ description text not null default '',
+ proof_hash text not null,
+ wallet_address text,
+ tx_hash text,
+ issued_by text references users(username),
+ created_at timestamptz not null default now(),
+ unique(username, badge_key));
+create index if not exists badge_user on web3_badges(username);
+
+create table if not exists event_votes(
+ id bigserial primary key,
+ event_id bigint not null references campus_events(id) on delete cascade,
+ username text not null references users(username),
+ wallet_address text,
+ signature text,
+ receipt_hash text not null,
+ created_at timestamptz not null default now(),
+ unique(event_id, username));

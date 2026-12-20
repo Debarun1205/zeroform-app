@@ -124,6 +124,26 @@ const exam=(roll,row)=>({data:{seats:[{room:101,r:row,c:3,s:{roll,b:'IT'}},{room
  t('campus: admin posts notice',(await call('/api/notices',A,{title:'Test Circular',body:'Hello campus',category:'exam'})).s==200);
  const ev0=cp.j.events[0],evVt=await call('/api/events/'+ev0.id+'/vote',St,{});t('campus: event vote increments',evVt.s==200&&evVt.j.votes===ev0.votes+1);
  const avBk=cp.j.books.find(b=>b.status=='available');t('campus: student reserves available book',avBk&&(await call('/api/library/'+avBk.id+'/toggle',St,{})).j.status=='reserved');
+ // --- Web3: plan hash verification, anchoring, wallet linking, Soulbound badges, deduplicated event voting ---
+ const pubWithHash=await call('/api/publish/exam',A,{...exam('IT-042',1),label:'web3 cert test'});
+ t('web3: publish returns SHA-256 content hash',pubWithHash.s==200&&/^0x[0-9a-f]{64}$/.test(pubWithHash.j.hash));
+ const vrOk=await call('/api/verify/'+pubWithHash.j.hash,'');
+ t('web3: public /api/verify/:hash confirms authentic plan with no PII',vrOk.s==200&&vrOk.j.authentic===true&&vrOk.j.kind=='publication'&&vrOk.j.data===undefined);
+ t('web3: unknown hash returns 404',(await call('/api/verify/'+'0x'+'a'.repeat(64),'')).s==404);
+ const fakeTx='0x'+'1'.repeat(64);
+ const anOk=await call(`/api/publications/exam/${pubWithHash.j.version}/anchor`,A,{txHash:fakeTx,chain:'base-sepolia'});
+ t('web3: admin anchors publication on-chain tx receipt',anOk.s==200&&anOk.j.txHash===fakeTx&&/basescan/.test(anOk.j.explorer));
+ t('web3: student cannot anchor -> 403',(await call(`/api/publications/exam/${pubWithHash.j.version}/anchor`,St,{txHash:fakeTx})).s==403);
+ const nc=await call('/api/web3/nonce',St,{});
+ const lnk=await call('/api/web3/link',St,{address:'0x'+'b'.repeat(40),nonce:nc.j.nonce,signature:'0x'+'c'.repeat(130)});
+ t('web3: wallet challenge + link works',nc.s==200&&lnk.s==200&&lnk.j.wallet==='0x'+'b'.repeat(40));
+ const clm=await call('/api/web3/badges/claim',St,{});
+ t('web3: student claims >=75% attendance Soulbound proof badge',clm.s==200&&/^0x[0-9a-f]{64}$/.test(clm.j.hash));
+ t('web3: badge proof is publicly verifiable',(await call('/api/verify/'+clm.j.hash,'')).j.kind=='badge');
+ const dupVote=await call('/api/events/'+ev0.id+'/vote',St,{});
+ t('web3: duplicate event vote is deduplicated with receipt',dupVote.s==200&&dupVote.j.alreadyVoted===true&&/^0x[0-9a-f]{64}$/.test(dupVote.j.receiptHash));
+ const w3s=await call('/api/web3/status',A);
+ t('web3: status summarizes anchored pubs, badges & votes',w3s.s==200&&w3s.j.anchored>=1&&w3s.j.badges>=1&&w3s.j.signedVotes>=1);
  srv.kill();await new Promise(r=>setTimeout(r,800));await start();
- t('data persists across restart',(await call('/api/publications/exam',A)).j.length==5);t('old token valid after restart (stateless)',(await call('/api/my',St)).s==401?false:true);
+ t('data persists across restart',(await call('/api/publications/exam',A)).j.length==6);t('old token valid after restart (stateless)',(await call('/api/my',St)).s==401?false:true);
  }catch(e){console.log('ERROR',e.message);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

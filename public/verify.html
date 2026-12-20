@@ -1,0 +1,36 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Verify Certificate · ZeroForm AI</title><meta name=description content="Verify the SHA-256 fingerprint of any ZeroForm AI published plan, Soulbound badge, or event vote receipt."><meta name=theme-color content="#0b1b3a"><link rel=stylesheet href=/tokens.css><link rel=stylesheet href=/portal.css></head>
+<body>
+<nav class=topnav><a class=brand href=/><i></i>ZeroForm <b>AI</b></a><a href=/>Home</a><a href=/verify.html aria-current=page>Verify Proof</a><span class=who>Public Verification</span><a class="b" href=/signin.html style="color:#fff;background:transparent;border-color:rgba(159,200,255,.4)">Sign in</a></nav>
+<main>
+  <div class=c>
+    <h3>🔗 Tamper-Evident Certificate Verifier</h3>
+    <p class=m style="margin-top:0">Paste a SHA-256 fingerprint (<code>0x…</code>) from a published campus plan, Soulbound attendance badge, or event vote receipt. Zero student personal data is ever exposed here or stored on-chain.</p>
+    <div class=row-inline>
+      <input id=vh placeholder="0x… (64 hex characters)" style="flex:1;min-width:240px;font-family:monospace" aria-label="SHA-256 hash">
+      <button type=button class=primary onclick="verify()">Verify</button>
+    </div>
+  </div>
+  <div id=out></div>
+</main>
+<script src=config.js></script><script src=auth.js></script>
+<script>
+const $=s=>document.querySelector(s);
+async function verify(h){
+ h=String(h||$('#vh').value||'').trim();$('#vh').value=h;
+ if(!/^0x[0-9a-fA-F]{64}$/.test(h)){$('#out').innerHTML='<div class=c><span class="pill bad">Invalid hash format</span><p class=m>Expected <code>0x</code> followed by 64 hex characters.</p></div>';return}
+ $('#out').innerHTML='<div class=c><p class=m>Checking cryptographic registry…</p></div>';
+ try{
+  const r=await fetch((window.ZF_API||'')+'/api/verify/'+encodeURIComponent(h));
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||'Not found');
+  const title=j.kind=='publication'?`Published Plan: ${ZF.esc(j.module.toUpperCase())} v${ZF.esc(j.version)}`:j.kind=='badge'?`Soulbound Badge: ${ZF.esc(j.title)}`:`Event Vote Receipt #${ZF.esc(j.eventId)}`;
+  const meta=j.kind=='publication'?`<p style="margin:6px 0"><b>Label:</b> ${ZF.esc(j.label||'—')}</p><p style="margin:6px 0"><b>Summary:</b> ${ZF.esc(j.summary||'—')}</p>`:j.kind=='badge'?`<p style="margin:6px 0">${ZF.esc(j.description||'')}</p>`:`<p style="margin:6px 0">Anonymous vote recorded without exposing voter identity.</p>`;
+  const chain=j.anchorTx?`<p style="margin:8px 0"><span class="pill ok">⛓ Anchored on ${ZF.esc(j.anchorChain||'base-sepolia')}</span> <a href="${ZF.esc(j.explorer||'#')}" target="_blank" rel="noopener">View tx ${ZF.esc(j.anchorTx.slice(0,14))}…</a></p>`:j.txHash?`<p style="margin:8px 0"><span class="pill ok">⛓ On-chain TX</span> <a href="${ZF.esc(j.explorer||'#')}" target="_blank" rel="noopener">${ZF.esc(j.txHash.slice(0,14))}…</a></p>`:`<p style="margin:8px 0"><span class="pill warn">Stored in Postgres (ready to anchor on-chain)</span></p>`;
+  $('#out').innerHTML=`<div class="c kpi" style="border-top-color:var(--ok)"><h3><span>${title}</span><span class="pill ok">✓ Authentic &amp; Unmodified</span></h3>${meta}<p style="margin:6px 0"><b>SHA-256:</b> <code style="word-break:break-all">${ZF.esc(j.hash)}</code></p><p style="margin:6px 0"><b>Timestamp:</b> ${new Date(j.at).toLocaleString()}</p>${chain}</div>`;
+ }catch(e){
+  $('#out').innerHTML=`<div class="c kpi" style="border-top-color:var(--bad)"><h3><span>Verification failed</span><span class="pill bad">✗ Not found</span></h3><p class=m>${ZF.esc(e.message)}</p></div>`;
+ }
+}
+const initHash=new URLSearchParams(location.search).get('hash');
+if(initHash)verify(initHash);
+</script></body></html>

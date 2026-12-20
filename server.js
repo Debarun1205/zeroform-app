@@ -2,19 +2,20 @@
 const http=require('http'),fs=require('fs'),path=require('path'),db=require('./src/db'),A=require('./src/auth');
 const{q,tx}=db,PORT=process.env.PORT||8000,PUB=path.join(__dirname,'public'),MODS=['cbcs','teams','exam','tch'];
 const E=(c,m)=>Object.assign(new Error(m),{status:c}),ms=c=>`(extract(epoch from ${c})*1000)::float8`;
-const pubU=u=>({u:u.username,r:u.role,n:u.name,prof:u.prof||undefined,roll:u.roll||undefined,teamRoll:u.team_roll||undefined});
+const pubU=u=>({u:u.username,r:u.role,n:u.name,prof:u.prof||undefined,roll:u.roll||undefined,teamRoll:u.team_roll||undefined,wallet:u.wallet_address||undefined});
 const audit=(a,act,d='',run=q)=>run('insert into audit_log(actor,action,detail) values($1,$2,$3)',[a,act,d]);
 const mod=m=>{if(!MODS.includes(m))throw E(404,'Unknown module');return m};
 const canMod=(u,m,w)=>u.role=='admin'||(u.role=='teacher'&&(m=='teams'||(!w&&m=='tch')));
 const shape={cbcs:'c',teams:'st',exam:'seats',tch:'lec'};
 const lat=m=>`(select id from publications where module='${m}' order by version desc limit 1)`;
-const{summarize,derive,check,report}=require('./src/publish'),backup=require('./src/backup');
+const{summarize,derive,check,report}=require('./src/publish'),backup=require('./src/backup'),W3=require('./src/web3');
 async function savePub(by,m,d,label){if(!d||!Array.isArray(d[shape[m]]))throw E(400,'Invalid data for '+m);
  const v0=check(m,d);if(v0.errors.length)throw E(422,'Rejected — '+v0.errors.slice(0,5).join('; ')+(v0.errors.length>5?` (+${v0.errors.length-5} more)`:''));
  return tx(async run=>{const[{v}]=await run('select coalesce(max(version),0)+1 as v from publications where module=$1',[m]);
-  const[{id}]=await run('insert into publications(module,version,label,summary,data,created_by) values($1,$2,$3,$4,$5,$6) returning id::text as id',[m,v,label||null,summarize(m,d),JSON.stringify(d),by]);
-  await derive(m,d,id,run);await audit(by,'publish',`${m} v${v}${label?' — '+label:''}`,run);return{version:v,warnings:v0.warnings.slice(0,20)}})}
-const getPub=async(m,v)=>(await q(`select version,label,data,created_by as by,${ms('created_at')} as at from publications where module=$1 ${v?'and version=$2':''} order by version desc limit 1`,v?[m,+v]:[m]))[0]||null;
+  const contentHash=W3.planHash(m,v,d);
+  const[{id}]=await run('insert into publications(module,version,label,summary,data,created_by,content_hash) values($1,$2,$3,$4,$5,$6,$7) returning id::text as id',[m,v,label||null,summarize(m,d),JSON.stringify(d),by,contentHash]);
+  await derive(m,d,id,run);await audit(by,'publish',`${m} v${v}${label?' — '+label:''}`,run);return{version:v,hash:contentHash,warnings:v0.warnings.slice(0,20)}})}
+const getPub=async(m,v)=>(await q(`select version,label,data,created_by as by,content_hash as hash,anchor_tx as "anchorTx",anchor_chain as "anchorChain",${ms('created_at')} as at from publications where module=$1 ${v?'and version=$2':''} order by version desc limit 1`,v?[m,+v]:[m]))[0]||null;
 const tries=new Map(),R=[];const route=(m,re,roles,fn)=>R.push({m,re,roles,fn});
 
 route('GET',/^\/api\/health$/,'public',async()=>{await q('select 1');return{ok:true,db:db.mode()}});
@@ -27,7 +28,7 @@ route('POST',/^\/api\/password$/,'any',async({au,b})=>{if(!A.chk(String(b.old||'
 // --- publications (versioned) ---
 route('GET',/^\/api\/pub\/(\w+)$/,['admin','teacher'],({au,m})=>{if(!canMod(au,mod(m[1]),false))throw E(403,'Not allowed');return getPub(m[1])});
 route('GET',/^\/api\/publications\/(\w+)$/,['admin','teacher'],async({au,m})=>{if(!canMod(au,mod(m[1]),false))throw E(403,'Not allowed');
- return q(`select version,label,summary,created_by as by,${ms('created_at')} as at from publications where module=$1 order by version desc limit 100`,[m[1]])});
+ return q(`select version,label,summary,created_by as by,content_hash as hash,anchor_tx as "anchorTx",anchor_chain as "anchorChain",${ms('created_at')} as at from publications where module=$1 order by version desc limit 100`,[m[1]])});
 route('GET',/^\/api\/publications\/(\w+)\/(\d+)$/,['admin','teacher'],async({au,m})=>{if(!canMod(au,mod(m[1]),false))throw E(403,'Not allowed');const p=await getPub(m[1],m[2]);if(!p)throw E(404,'No such version');return p});
 route('POST',/^\/api\/publish\/(\w+)$/,['admin','teacher'],({au,m,b})=>{if(!canMod(au,mod(m[1]),true))throw E(403,'Not allowed');return savePub(au.username,m[1],b.data,String(b.label||'').slice(0,120))});
 route('POST',/^\/api\/publications\/(\w+)\/(\d+)\/restore$/,['admin'],async({au,m})=>{const p=await getPub(mod(m[1]),m[2]);if(!p)throw E(404,'No such version');return savePub(au.username,m[1],p.data,`Restored v${m[2]}`)});
@@ -112,9 +113,73 @@ route('POST',/^\/api\/notices$/,['admin','teacher'],async({au,b})=>{
  if(!title||!body)throw E(400,'Title and message required');
  await q('insert into notices(title,body,category,created_by) values($1,$2,$3,$4)',[title,body,cat,au.username]);
  await audit(au.username,'notice',title);return{ok:1}});
-route('POST',/^\/api\/events\/(\d+)\/vote$/,'any',async({au,m})=>{
- const r=await q('update campus_events set votes=votes+1 where id=$1 returning votes',[+m[1]]);if(!r.length)throw E(404,'Event not found');
- await audit(au.username,'event vote','#'+m[1]);return{votes:r[0].votes}});
+route('POST',/^\/api\/events\/(\d+)\/vote$/,'any',async({au,m,b})=>{
+ const evId=+m[1],[ev]=await q('select id,votes from campus_events where id=$1',[evId]);if(!ev)throw E(404,'Event not found');
+ const wallet=b&&W3.isEthAddress(b.wallet)?b.wallet.trim().toLowerCase():null;
+ const sig=b&&W3.isEthSignature(b.signature)?b.signature.trim():null;
+ const[prev]=await q('select receipt_hash from event_votes where event_id=$1 and username=$2',[evId,au.username]);
+ if(prev)return{votes:ev.votes,alreadyVoted:true,receiptHash:prev.receipt_hash};
+ const receipt=W3.voteReceiptHash(evId,wallet||au.username,W3.makeNonce());
+ const r=await tx(async run=>{
+  await run('insert into event_votes(event_id,username,wallet_address,signature,receipt_hash) values($1,$2,$3,$4,$5)',[evId,au.username,wallet,sig,receipt]);
+  const[up]=await run('update campus_events set votes=votes+1 where id=$1 returning votes',[evId]);
+  await audit(au.username,'event vote',`#${evId}${wallet?' · '+wallet.slice(0,10):''}`,run);return up});
+ return{votes:r.votes,receiptHash:receipt,wallet:wallet||undefined}});
+// --- Web3: tamper-evident plan certificates, optional on-chain anchor, wallet linking & Soulbound badges ---
+route('GET',/^\/api\/verify\/(0x[0-9a-fA-F]{64})$/,'public',async({m})=>{
+ const h=m[1].toLowerCase();
+ const[p]=await q(`select module,version,label,summary,content_hash as hash,anchor_tx as "anchorTx",anchor_chain as "anchorChain",anchored_by as "anchoredBy",${ms('created_at')} as at from publications where lower(content_hash)=$1 limit 1`,[h]);
+ if(p)return{authentic:true,kind:'publication',...p,explorer:W3.explorerUrl(p.anchorChain,p.anchorTx)};
+ const[bd]=await q(`select badge_key as "badgeKey",title,description,proof_hash as hash,tx_hash as "txHash",${ms('created_at')} as at from web3_badges where lower(proof_hash)=$1 limit 1`,[h]);
+ if(bd)return{authentic:true,kind:'badge',...bd,explorer:W3.explorerUrl('base-sepolia',bd.txHash)};
+ const[vt]=await q(`select event_id::text as "eventId",receipt_hash as hash,${ms('created_at')} as at from event_votes where lower(receipt_hash)=$1 limit 1`,[h]);
+ if(vt)return{authentic:true,kind:'vote',...vt};
+ throw E(404,'No certificate matches this SHA-256 hash')});
+route('POST',/^\/api\/publications\/(\w+)\/(\d+)\/anchor$/,['admin'],async({au,m,b})=>{
+ const k=mod(m[1]),v=+m[2],txHash=String(b.txHash||'').trim(),chain=String(b.chain||'base-sepolia').slice(0,40),wallet=W3.isEthAddress(b.wallet)?b.wallet.trim():au.wallet_address||null;
+ if(!W3.isTxHash(txHash))throw E(400,'Valid 0x transaction hash (64 hex chars) required');
+ const[up]=await q('update publications set anchor_tx=$1,anchor_chain=$2,anchored_by=$3 where module=$4 and version=$5 returning content_hash as hash',[txHash,chain,wallet||au.username,k,v]);
+ if(!up)throw E(404,'Publication version not found');
+ await audit(au.username,'web3 anchor',`${k} v${v} · ${chain} · ${txHash.slice(0,12)}`);
+ return{ok:1,hash:up.hash,txHash,chain,explorer:W3.explorerUrl(chain,txHash)}});
+route('POST',/^\/api\/web3\/nonce$/,'any',async({au})=>{
+ const nonce=W3.makeNonce();
+ await q("insert into web3_nonces(nonce,purpose,username) values($1,'link',$2)",[nonce,au.username]);
+ return{nonce,message:`ZeroForm AI Wallet Verification\nAccount: ${au.username}\nNonce: ${nonce}\nNo gas fees or on-chain transaction required.`}});
+route('POST',/^\/api\/web3\/link$/,'any',async({au,b})=>{
+ const addr=String(b.address||'').trim(),nonce=String(b.nonce||'').trim(),sig=String(b.signature||'').trim();
+ if(!W3.isEthAddress(addr)||!nonce||!W3.isEthSignature(sig))throw E(400,'Valid wallet address, nonce, and MetaMask signature required');
+ const[n]=await q('select nonce from web3_nonces where nonce=$1 and username=$2',[nonce,au.username]);
+ if(!n)throw E(400,'Expired or unknown nonce');
+ await q('delete from web3_nonces where nonce=$1',[nonce]);
+ await q('update users set wallet_address=$1 where username=$2',[addr,au.username]);
+ await audit(au.username,'wallet linked',addr.slice(0,12));
+ return{ok:1,wallet:addr,note:'Signature format & nonce checked. Add ethers/viem ecrecover on server for cryptographic SIWE.'}});
+route('GET',/^\/api\/web3\/status$/,'any',async({au})=>{
+ const[pc]=await q('select count(*)::int as total, count(anchor_tx)::int as anchored from publications');
+ const[bc]=await q('select count(*)::int as badges from web3_badges');
+ const[vc]=await q('select count(*)::int as votes from event_votes');
+ return{wallet:au.wallet_address||null,publications:pc.total,anchored:pc.anchored,badges:bc.badges,signedVotes:vc.votes,chains:['base-sepolia','polygon-amoy']}});
+route('GET',/^\/api\/web3\/badges$/,'any',async({au})=>{
+ if(au.role=='student')return q(`select id::text as id,badge_key as "badgeKey",title,description,proof_hash as hash,wallet_address as wallet,tx_hash as "txHash",${ms('created_at')} as at from web3_badges where username=$1 order by created_at desc`,[au.username]);
+ return q(`select id::text as id,username,badge_key as "badgeKey",title,description,proof_hash as hash,wallet_address as wallet,tx_hash as "txHash",${ms('created_at')} as at from web3_badges order by created_at desc limit 100`)});
+route('POST',/^\/api\/web3\/badges\/claim$/,['student'],async({au})=>{
+ const recs=await q('select status from attendance where student_username=$1',[au.username]);
+ const tot=recs.length,ok=recs.filter(r=>r.status!='absent').length,pct=tot?Math.round((ok/tot)*100):0;
+ if(!tot||pct<75)throw E(400,`Attendance is ${pct}% — need at least 75% to claim this Soulbound proof`);
+ const key='attendance-75',title='75%+ Attendance Proof',desc=`Verified ${pct}% attendance (${ok}/${tot} sessions) — non-transferable Soulbound certificate.`;
+ const hash=W3.badgeProofHash(au.username,key,title);
+ await q(`insert into web3_badges(username,badge_key,title,description,proof_hash,wallet_address,issued_by) values($1,$2,$3,$4,$5,$6,$7) on conflict(username,badge_key) do nothing`,[au.username,key,title,desc,hash,au.wallet_address||null,au.username]);
+ await audit(au.username,'badge claimed',`${key} · ${pct}%`);
+ return{ok:1,badgeKey:key,title,pct,hash,verifyUrl:'/verify.html?hash='+hash}});
+route('POST',/^\/api\/web3\/badges\/issue$/,['admin','teacher'],async({au,b})=>{
+ const stu=String(b.student||'').trim(),key=String(b.badgeKey||'').trim().toLowerCase().replace(/[^a-z0-9-]/g,'-').slice(0,40),title=String(b.title||'').trim().slice(0,80),desc=String(b.description||'').trim().slice(0,200);
+ if(!stu||!key||!title)throw E(400,'Student username, badge key, and title required');
+ const[u]=await q('select username,wallet_address from users where username=$1 and active',[stu]);if(!u)throw E(404,'User not found');
+ const hash=W3.badgeProofHash(stu,key,title);
+ await q(`insert into web3_badges(username,badge_key,title,description,proof_hash,wallet_address,issued_by) values($1,$2,$3,$4,$5,$6,$7) on conflict(username,badge_key) do nothing`,[stu,key,title,desc,hash,u.wallet_address||null,au.username]);
+ await audit(au.username,'badge issued',`${stu} · ${key}`);
+ return{ok:1,hash,verifyUrl:'/verify.html?hash='+hash}});
 route('POST',/^\/api\/library\/(\d+)\/toggle$/,'any',async({au,m})=>{
  const[bk]=await q('select * from library_books where id=$1',[+m[1]]);if(!bk)throw E(404,'Book not found');
  if(au.role=='student'){if(bk.status!='available')throw E(409,'Book is currently '+bk.status);

@@ -66,3 +66,10 @@ Built from the ZeroForm AI PDF: single-file workspace (4 modules, voice/webcam/u
 - **Refined Export modal (`CP-71`):** choose **PDF / Print**, **Excel (`.xls`)**, **CSV (`.csv`)**, **Calendar (`.ics`)**, or **AI Smart Summary (`.txt`)** with format recommendation.
 - **Phase 2 React shell (`web/src/App.tsx`):** synced theme switcher, dismissible onboarding banner, and workflow search bar.
 - Next: verify `web/` build locally or migrate `/api/extract` onto `src/ai/router.js`.
+## Session 8 (cont.) — Web3 Integration (Tamper-Evident Certificates, Wallet Linking, Soulbound Badges, Deduplicated Event Voting)
+- Added pure Node `crypto` helper `src/web3.js` (zero new npm dependencies): canonical SHA-256 plan hashes, badge proof hashes, vote receipt hashes, nonce generation, address/sig/tx validators, Base Sepolia / Polygon Amoy explorer links.
+- Added Solidity contracts + deploy guide: `contracts/ZeroFormRegistry.sol`, `contracts/ZeroFormSBT.sol`, `contracts/README.md`.
+- Extended `src/schema.sql` (strictly additive & idempotent for live Neon Postgres): `users.wallet_address`, `publications.{content_hash,anchor_tx,anchor_chain,anchored_by}`, `web3_nonces`, `web3_badges`, `event_votes`.
+- Added API endpoints in `server.js`: public `GET /api/verify/:hash` (zero PII), admin `POST /api/publications/:mod/:v/anchor`, `POST /api/web3/nonce`, `POST /api/web3/link`, `GET /api/web3/status`, `GET /api/web3/badges`, `POST /api/web3/badges/claim`, `POST /api/web3/badges/issue`, and upgraded `POST /api/events/:id/vote` with deduplication + receipt hash.
+- Added `public/verify.html` (public certificate verifier) and wired Web3 sections into `public/admin.html` and `public/student.html`.
+- Next: deploy contracts via Remix to Base Sepolia / Polygon Amoy if live on-chain anchoring is desired; optionally add `ethers`/`viem` ecrecover for passwordless SIWE.
