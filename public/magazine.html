@@ -98,16 +98,25 @@
     const safeUrl=u=>{const s=String(u||'').trim();return /^https?:\/\//i.test(s)||s.startsWith('/api/')?s:''};
     const CAT={research:'Research Publication',certificate:'Certificate',cgpa:'CGPA Excellence',award:'Award',other:'Achievement'};
     const API=(window.ZF_API||'').replace(/\/+$/,'');
+    const DEMO_MAG={
+      id:0,month:'2026-12',demo:true,
+      title:'ZeroForm Campus Digest — Winter 2026 (Demo)',
+      editorial:'Sample open-access showcase highlighting student research breakthroughs, cloud & AI certifications, hackathon victories, and academic excellence. Real admin-published issues replace this preview automatically.',
+      publishedAt:Date.now(),count:5,
+      items:[
+        {id:1,category:'research',featured:true,title:'Low-Power Edge Inference for Smart Campus Sensors',metric:'IEEE Access 2026',description:'Published peer-reviewed work on quantized tinyML models for occupancy and energy monitoring across lecture halls.',student:'Riya Banerjee',roll:'IT-042',link:'https://ieeexplore.ieee.org/'},
+        {id:2,category:'cgpa',featured:true,title:'Semester 5 Academic Excellence — Rank 1',metric:'9.62 CGPA',description:'Achieved top department standing across core CS, ML, DBMS, and Cloud labs with zero backlogs.',student:'Arjun Sen',roll:'CSE-018',link:''},
+        {id:3,category:'certificate',featured:false,title:'AWS Certified Cloud Practitioner',metric:'Score 912/1000',description:'Completed foundational cloud architecture, IAM security, and cost optimization certification.',student:'Meera Das',roll:'ECE-027',link:'https://aws.amazon.com/certification/'},
+        {id:4,category:'award',featured:false,title:'Winner — Hack Sangram (Kernel 1.0)',metric:'1st Place',description:'Built ZeroForm AI: a multimodal scan-speak-drag campus workspace with deterministic clash verification.',student:'Team ZeroForm',roll:'IT-042',link:'https://github.com/Debarun1205/zeroform-app'},
+        {id:5,category:'research',featured:false,title:'Transformer Pruning for Regional Language ASR',metric:'ACL Workshop 2026',description:'Co-authored study improving Bengali and Hindi speech command latency by pruning redundant attention heads.',student:'Souvik Roy',roll:'IT-011',link:''}
+      ]
+    };
     let mags=[],activeIdx=0,activeCat='all';
 
     function render(){
       const box=document.getElementById('mag-content'),ip=document.getElementById('issue-pills');
-      if(!mags.length){
-        ip.innerHTML='';
-        box.innerHTML='<div class="mag-empty"><h2 style="color:#fff;margin:0 0 8px">No issues published yet</h2><p>Once an administrator approves student achievements and publishes the monthly digest, it will appear right here for everyone to read.</p><p style="margin-top:16px"><a class="cta-primary" href="/signin.html?role=student">Submit an achievement →</a></p></div>';
-        return;
-      }
-      ip.innerHTML=mags.map((m,i)=>`<button type="button" class="mag-pill" aria-pressed="${i===activeIdx}" onclick="activeIdx=${i};render()">${esc(m.month)} (${m.count})</button>`).join('');
+      if(!mags.length) mags=[DEMO_MAG];
+      ip.innerHTML=mags.map((m,i)=>`<button type="button" class="mag-pill" aria-pressed="${i===activeIdx}" onclick="activeIdx=${i};render()">${esc(m.month)} (${m.count})${m.demo?' · Demo':''}</button>`).join('');
       const mag=mags[activeIdx]||mags[0];
       const items=mag.items.filter(x=>activeCat==='all'||x.category===activeCat);
       const cards=items.length?items.map(it=>{
@@ -123,7 +132,8 @@
           <div class="mag-by"><span><b>${esc(it.student)}</b>${it.roll?' · '+esc(it.roll):''}</span><span>${lk?`<a class="mag-proof" href="${esc(lk)}" target="_blank" rel="noopener">View source ↗</a>`:''}${pu?` <a class="mag-proof" href="${esc(pu)}" target="_blank" rel="noopener">Proof ↗</a>`:''}</span></div>
         </article>`;
       }).join(''):'<div class="mag-empty">No entries in this category for '+esc(mag.month)+'.</div>';
-      box.innerHTML=`<section class="mag-issue"><div class="mag-meta">Issue ${esc(mag.month)} · ${mag.count} achievement(s) · Published ${new Date(mag.publishedAt).toLocaleDateString()}</div><h2>${esc(mag.title)}</h2>${mag.editorial?`<p class="mag-ed">${esc(mag.editorial)}</p>`:''}</section><div class="mag-grid">${cards}</div>`;
+      const demoNote=mag.demo?' · Demo preview':'';
+      box.innerHTML=`<section class="mag-issue"><div class="mag-meta">Issue ${esc(mag.month)} · ${mag.count} achievement(s)${demoNote} · Published ${new Date(mag.publishedAt).toLocaleDateString()}</div><h2>${esc(mag.title)}</h2>${mag.editorial?`<p class="mag-ed">${esc(mag.editorial)}</p>`:''}</section><div class="mag-grid">${cards}</div>`;
     }
 
     document.querySelectorAll('#cat-pills [data-cat]').forEach(b=>b.onclick=()=>{
@@ -132,8 +142,8 @@
       render();
     });
 
-    fetch(API+'/api/magazines').then(r=>r.json()).then(d=>{mags=Array.isArray(d)?d:[];render()}).catch(()=>{
-      document.getElementById('mag-content').innerHTML='<div class="mag-empty">Could not load the magazine right now. Please refresh in a moment.</div>';
+    fetch(API+'/api/magazines').then(r=>r.json()).then(d=>{mags=Array.isArray(d)&&d.length?d:[DEMO_MAG];render()}).catch(()=>{
+      mags=[DEMO_MAG];render();
     });
   </script>
 </body>
