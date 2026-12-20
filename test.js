@@ -156,6 +156,13 @@ const exam=(roll,row)=>({data:{seats:[{room:101,r:row,c:3,s:{roll,b:'IT'}},{room
  const wsSt=await call('/api/workspaces',St,{title:'My Sem 6 CBCS',module:'cbcs'});
  t('workspaces: student creates & deletes own CBCS workspace',wsSt.s==200&&(await call('/api/workspaces/'+wsSt.j.id,St,null,'DELETE')).s==200);
  t('workspaces: admin deletes created workspace',(await call('/api/workspaces/'+wsNew.j.id,A,null,'DELETE')).s==200);
+ // --- Track E USP: live ICS calendar feed + static hero assets/PWA manifest ---
+ const icsUnauth=await get('/api/my/calendar.ics');t('calendar.ics requires auth -> 401',icsUnauth.s==401);
+ const icsAuth=await fetch(B+'/api/my/calendar.ics',{headers:{Authorization:'Bearer '+St}});const icsTxt=await icsAuth.text();
+ t('calendar.ics returns valid VCALENDAR for student',icsAuth.status==200&&/text\/calendar/.test(icsAuth.headers.get('content-type')||'')&&/BEGIN:VCALENDAR/.test(icsTxt)&&/END:VCALENDAR/.test(icsTxt));
+ const icsTok=await get('/api/my/calendar.ics?token='+encodeURIComponent(St));t('calendar.ics accepts ?token= query param',icsTok.s==200&&/BEGIN:VCALENDAR/.test(icsTok.t));
+ const mf=await get('/manifest.json');t('PWA manifest.json served',mf.s==200&&/ZeroForm AI/.test(mf.t));
+ const hImg=await fetch(B+'/hero-dashboard.jpg');t('hero dashboard image served with image/jpeg',hImg.status==200&&/image\/jpeg/.test(hImg.headers.get('content-type')||''));
  srv.kill();await new Promise(r=>setTimeout(r,800));await start();
  t('data persists across restart',(await call('/api/publications/exam',A)).j.length==6);t('old token valid after restart (stateless)',(await call('/api/my',St)).s==401?false:true);
  }catch(e){console.log('ERROR',e.message);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

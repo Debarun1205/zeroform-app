@@ -168,5 +168,12 @@ async function open(file,auth){const vc=new VirtualConsole();vc.on('jsdomError',
  t('manual entry adds record and enables Create Workspace',text(mn,'#mn-cnt')=='1'&&!mn.document.getElementById('mn-go').disabled);
  w.eval("setPanel('vr')");t('workspace panel filter hides canvas and keeps validation visible',w.document.getElementById('main').style.display=='none'&&w.document.getElementById('vr').style.display=='');
  w.eval("setPanel('all')");
+ // --- Track E USP UI checks: Why explainer, Diff modal, Accessibility & Fairness pills, Landing hero ---
+ w.go('cbcs');w.load('cbcs');w.explainWhy();
+ t('USP: ? Why panel explains unplaced courses / credit gap',w.document.getElementById('why-panel').style.display=='block'&&/Why can't I\?/.test(text(w,'#why-panel')));
+ w.openDiff();t('USP: ⇄ Diff modal opens for current module',w.document.getElementById('diff-modal').classList.contains('open')&&/What-if Diff/.test(text(w,'#diff-modal')));w.document.getElementById('diff-modal').classList.remove('open');
+ w.go('exam');w.load('exam');t('USP: exam shows ground-floor accessibility summary pill',/Ground floor:/.test(text(w,'#main')));
+ w.go('tch');w.load('tch');t('USP: teacher schedule shows Load Fairness & Gap Score',/Load Fairness & Gap Score:/.test(text(w,'#main')));
+ const lp=await open('index.html');t('landing page renders Campus Reimagined hero, dashboard image & USP section',/Campus/.test(text(lp,'h1'))&&/Reimagined/.test(text(lp,'h1'))&&!!lp.document.querySelector('img[src="/hero-dashboard.jpg"]')&&/Track E/.test(text(lp,'body')));
  t('no uncaught script errors in any page',errs.length==0);if(errs.length)console.log(errs.slice(0,5));
  }catch(e){console.log('ERROR',e.stack);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

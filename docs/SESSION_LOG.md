@@ -89,3 +89,10 @@ Built from the ZeroForm AI PDF: single-file workspace (4 modules, voice/webcam/u
 - Wired `create-workspace.html` Step 3 (`upload` → `/imports.html`, `blank` → `/manual.html`) and topnav links in `public/auth.js`.
 - Wrote `docs/NEXT_PC_HANDOFF.md` for seamless handoff to a new Antigravity account/PC.
 - Updated `docs/CHECKPOINTS.md` (`CP-41`, `CP-43` → ✅; tally `✅ 17 · 🟡 56 · ⬜ 18`).
+
+## Session 9 (Antigravity) — Landing Page Aurora Redesign & Remaining Track E USP Features
+- **Landing page (`scripts/build-site.js`, `public/site.css`, `public/hero-dashboard.jpg`):** redesigned hero into emerald-green + electric-violet atmospheric aurora with subtle grain overlay, lavender botanical SVG accent, `Playfair Display` serif `Campus` / lavender `Reimagined` headline, generated photorealistic dark-mode dashboard monitor preview (`public/hero-dashboard.jpg`), `Explore Platform →` / `Learn more` pill CTAs, glassmorphic `AI Campus Platform` header pill, and a dark **Track E · Unique Capabilities** showcase section. Rebuilt via `npm run build:site`.
+- **Track E USP #8 (`server.js`):** added live RFC-5545 calendar feed `GET /api/my/calendar.ics` (supports `Authorization` header and `?token=` stateless HMAC verification) returning published lectures or student's saved CBCS plan. Added static MIME types (`.png`, `.jpg`, `.jpeg`, `.svg`, `.json`, `.ico`, `.ics`) and `_raw` response support.
+- **Track E USP #2, #7, #13, #15 (`public/workspace.html`, `public/workspace-theme.css`):** added deterministic `? Why` conflict explainer (`explainWhy()` / `#why-panel`), `⇄ Diff` what-if draft vs published modal (`openDiff()` / `#diff-modal`), Exam Seating ground-floor accessibility & broken-desk summary pill, and Teacher Schedule live Load Fairness & Gap Score badge.
+- **Track E USP #17 (`public/manifest.json`, `public/sw.js`):** added installable PWA web app manifest and lightweight cache-first static shell service worker (never caches `/api/*`).
+- **Tests (`test.js`, `test-ui.js`):** added checks for `/api/my/calendar.ics`, `/manifest.json`, `/hero-dashboard.jpg`, landing hero/USP section, `? Why` panel, `⇄ Diff` modal, and Exam/Teacher USP pills.

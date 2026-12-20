@@ -34,10 +34,12 @@ table.g{border-collapse:collapse;width:100%;table-layout:fixed}.g th,.g td{borde
   <button type="button" data-vp="vr" aria-pressed="false" onclick="setPanel('vr')">Validation</button>
   <button type="button" data-vp="canvas" aria-pressed="false" onclick="setPanel('canvas')">Canvas</button>
   <span class="sp"></span>
+  <button type="button" id="why-btn" onclick="explainWhy()" title="Deterministic conflict explanations">? Why</button>
+  <button type="button" id="diff-btn" onclick="openDiff()" title="Compare draft against published version">⇄ Diff</button>
   <a href="/imports.html" id="ln-imp">🧾 CSV Mapper</a>
   <a href="/manual.html" id="ln-man">✍️ Manual Entry</a>
 </div>
-<div id="prop" aria-label="Proposed rules"></div><div id="import-review" aria-live="polite"></div><section id="vr" aria-label="Validation report"></section><div id="chips" style="padding:0 14px"></div><main id="main"></main>
+<div id="prop" aria-label="Proposed rules"></div><div id="why-panel" aria-live="polite"></div><div id="import-review" aria-live="polite"></div><section id="vr" aria-label="Validation report"></section><div id="chips" style="padding:0 14px"></div><main id="main"></main>
 <div id="cam"><div><video id="vid" autoplay playsinline></video><button onclick="snap()">Capture</button> <button onclick="closeCam()">Cancel</button></div></div>
 <script src=config.js></script><script src=auth.js></script>
 <script>
@@ -121,7 +123,9 @@ const EX={
  cf(){const s=S.exam.seats;return s.filter((x,i)=>x.s&&EX.bad(i)).length},
  bad(i){const S_=S.exam.seats,x=S_[i];return x.s&&[-1,1].some(d=>{const y=S_[i+d];return y&&y.room==x.room&&y.r==x.r&&y.s&&y.s.b==x.s.b})},
  drop(i){const a=S.exam.seats[dg],b=S.exam.seats[i];if(!a||!b||b.bk)return;[a.s,b.s]=[b.s,a.s];log(`Swapped. Adjacent conflicts now: ${EX.cf()}`,EX.cf()==0)},
- render(){const s=S.exam;return `<h3>Exam Seating — click a desk to mark it broken, drag to swap</h3><div class=rooms>${RM.map(r=>`<div class=room><b>Room ${r}</b> ${r<103?'(ground floor)':''}<div class=seats>${s.seats.map((x,i)=>x.room!=r?'':
+ render(){const s=S.exam,gf=s.seats.filter(x=>x.room<103),gfUsed=gf.filter(x=>x.s).length,bk=s.seats.filter(x=>x.bk).length,pinSeat=s.pin&&s.seats.find(x=>x.s&&x.s.roll==s.pin);
+  const a11y=`<div class="usp-bar"><span class="usp-pill">♿ Ground floor: ${gfUsed}/${gf.length} seated</span><span class="usp-pill ${bk?'warn':''}">🚧 Broken desks: ${bk}</span>${s.pin?`<span class="usp-pill ${pinSeat&&pinSeat.room<103&&pinSeat.r==0?'ok':'warn'}">Pinned ${ZF.esc(s.pin)}: ${pinSeat?`Room ${pinSeat.room} R${pinSeat.r+1}-S${pinSeat.c+1}`:'unseated'}</span>`:''}</div>`;
+  return `<h3>Exam Seating — click a desk to mark it broken, drag to swap</h3>${a11y}<div class=rooms>${RM.map(r=>`<div class=room><b>Room ${r}</b> ${r<103?'(ground floor)':''}<div class=seats>${s.seats.map((x,i)=>x.room!=r?'':
    `<div class="seat ${x.bk?'bk':x.s?ZF.id(x.s.b):'e'} ${EX.bad(i)?'cf':''}" ${x.s?dnd(i):''} ondragover="event.preventDefault()" ondrop="drop(${i})" onclick="brk(${i})">${x.s?ZF.esc(x.s.roll):x.bk?'✕':''}</div>`).join('')}</div></div>`).join('')}</div>`},
  export(){window.print()}};
 function brk(i){snap0();const x=S.exam.seats[i];x.bk=!x.bk;if(x.bk)x.s=null;log(EX.auto())}
@@ -152,14 +156,20 @@ const TC={
  drop(d,h){const l=S.tch.lec.find(x=>x.id==dg);if(!l)return;if(d<0){l.d=l.h=null;return}const e=TC.try(l,d,HT[h]);
   if(e){log('Blocked: '+e,0);return}l.d=d;l.h=HT[h];log(`Moved ${l.prof}'s ${l.sub} to ${D[d]} ${l.h}:00 (Room ${l.room}) — no clashes`)},
  render(){const s=S.tch,cd=l=>`<div class=card ${dnd(l.id)}>Prof. ${ZF.esc(l.prof)}<small>${ZF.esc(l.sub)} · ${ZF.esc(l.room)}</small></div>`;
-  return `<h3>Teacher Schedule (${s.R.from}:00–${s.R.to}:00, max ${s.R.maxC} consecutive)</h3>${tray(s.lec.filter(l=>l.d==null).map(cd).join(''))}`+
+  const byP={};s.lec.filter(l=>l.d!=null).forEach(l=>{(byP[l.prof]=byP[l.prof]||[]).push(l)});
+  const loads=Object.values(byP).map(a=>a.length),avg=loads.length?loads.reduce((a,b)=>a+b,0)/loads.length:0;
+  const spread=loads.length?Math.sqrt(loads.reduce((a,x)=>a+(x-avg)**2,0)/loads.length):0;
+  let gaps=0;Object.values(byP).forEach(a=>{const byD={};a.forEach(l=>{(byD[l.d]=byD[l.d]||[]).push(l.h)});Object.values(byD).forEach(hs=>{hs.sort((x,y)=>x-y);for(let i=1;i<hs.length;i++)if(hs[i]-hs[i-1]>1)gaps+=hs[i]-hs[i-1]-1})});
+  const score=loads.length?Math.max(0,Math.round(100-spread*10-gaps*4)):100;
+  const badge=`<div class="usp-bar"><span class="usp-pill ${score>=80?'ok':score>=60?'warn':''}">⚖ Load Fairness &amp; Gap Score: ${score}%</span><span class="usp-pill">Idle gaps: ${gaps} hr</span><span class="usp-pill">Unplaced: ${s.lec.filter(l=>l.d==null).length}</span></div>`;
+  return `<h3>Teacher Schedule (${s.R.from}:00–${s.R.to}:00, max ${s.R.maxC} consecutive)</h3>${badge}${tray(s.lec.filter(l=>l.d==null).map(cd).join(''))}`+
   grid(HT.map((_,i)=>i),D,i=>HT[i]+':00',(d,i)=>s.lec.filter(l=>l.d==d&&l.h==HT[i]).map(cd).join(''))},
  export(){dl('master-timetable.csv','prof,subject,room,day,hour\n'+S.tch.lec.filter(l=>l.d!=null).map(l=>[l.prof,l.sub,l.room,D[l.d],l.h].join(',')).join('\n'));}};
 
 /* ============ shell ============ */
 const M={cbcs:CB,teams:TM,exam:EX,tch:TC},N={cbcs:'1 · CBCS',teams:'2 · Teams',exam:'3 · Exam Seating',tch:'4 · Teacher Schedule'};
 $('#tabs').innerHTML=Object.keys(N).map(k=>`<button id="t_${k}" onclick="go('${k}')">${N[k]}</button>`).join('');
-function go(k){mod=k;if(!S[k]){M[k].sample();const p=ZF.get(pk(k));if(p)S[k]={...S[k],...p.data}}Object.keys(N).forEach(x=>$('#t_'+x).classList.toggle('on',x==k));if($('#ln-imp'))$('#ln-imp').href='/imports.html?m='+k;if($('#ln-man'))$('#ln-man').href='/manual.html?m='+k;clearProp();importDraft=null;renderImportReview();render();chips()}
+function go(k){mod=k;if(!S[k]){M[k].sample();const p=ZF.get(pk(k));if(p)S[k]={...S[k],...p.data}}Object.keys(N).forEach(x=>$('#t_'+x).classList.toggle('on',x==k));if($('#ln-imp'))$('#ln-imp').href='/imports.html?m='+k;if($('#ln-man'))$('#ln-man').href='/manual.html?m='+k;clearProp();importDraft=null;renderImportReview();const wp=$('#why-panel');if(wp){wp.style.display='none';wp.innerHTML=''}render();chips()}
 function setPanel(p){document.querySelectorAll('.ws-pbar [data-vp]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.vp===p)));
  const show=(el,on)=>{if(el)el.style.display=on?'':'none'};
  show($('#chips'),p==='all'||p==='rules');show($('#prop'),p==='all'||p==='rules');show($('#import-review'),p==='all'||p==='rules');
@@ -344,6 +354,46 @@ document.body.ondragover=e=>e.preventDefault();document.body.ondrop=e=>{if(e.dat
 let stream;async function openCam(){try{stream=await navigator.mediaDevices.getUserMedia({video:true});$('#vid').srcObject=stream;$('#cam').style.display='grid'}catch(e){log('Camera unavailable: '+e.message,0)}}
 function closeCam(){stream&&stream.getTracks().forEach(t=>t.stop());$('#cam').style.display='none'}
 function snap(){const v=$('#vid'),c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);closeCam();c.toBlob(b=>ingest(new File([b],'scan.jpg',{type:'image/jpeg'})),'image/jpeg',.9)}
+/* ---- Track E USP: Deterministic "Why can't I?" explainer (USP #2) ---- */
+function explainWhy(){const el=$('#why-panel');if(!el)return;const reasons=[];const s=S[mod];
+ if(mod=='cbcs'){const R=s.R,un=s.c.filter(c=>c.d==null),tot=s.c.filter(c=>c.d!=null).reduce((a,c)=>a+c.cr,0);
+  if(tot<R.target)reasons.push(`Credit gap: ${tot}/${R.target} credits placed (${R.target-tot} remaining).`);
+  if(R.avoid!=null)reasons.push(`Rule active: labs cannot start at ${R.avoid}:00.`);
+  (R.free||[]).forEach(f=>reasons.push(`Rule active: ${D[f.d]} ${f.p=='all'?'all day':f.p=='am'?'morning':'afternoon'} kept free.`));
+  un.forEach(c=>{const why=[];if(tot+c.cr>R.target)why.push(`adding ${c.cr} cr exceeds target ${R.target}`);
+   if(c.type=='lab'&&R.avoid!=null)why.push(`blocked at ${R.avoid}:00`);
+   reasons.push(`Unplaced "${c.name}" (${c.cr} cr): ${why.length?why.join('; '):'no clash-free slot left under current rules'}.`)});
+ }else if(mod=='teams'){const n=Math.ceil(s.st.length/s.size);
+  for(let k=0;k<n;k++){const v=TM.valid(k),g=TM.good(k);if(!g){const w=[];if(v.n>s.size)w.push(`${v.n}/${s.size} oversize`);if(v.f<s.minF)w.push(`${v.f}/${s.minF} female min`);if(v.sk<Math.min(3,v.n))w.push(`only ${v.sk} unique skills`);reasons.push(`Team ${k+1}: ${w.join(', ')}.`)}}
+  const un=s.st.filter(x=>x.t==null).length;if(un)reasons.push(`${un} student(s) remain in the unassigned tray.`);
+ }else if(mod=='exam'){
+  s.seats.forEach((x,i)=>{if(x.bk)reasons.push(`Room ${x.room} R${x.r+1}-S${x.c+1} is marked broken (blocked).`);else if(EX.bad(i))reasons.push(`Adjacent same-branch conflict: ${x.s.roll} (${x.s.b}) in Room ${x.room} R${x.r+1}-S${x.c+1}.`)});
+  if(s.pin){const a=s.seats.find(x=>x.s&&x.s.roll==s.pin);if(!a)reasons.push(`Pinned candidate ${s.pin} is not currently seated.`);else if(a.room>=103||a.r>0)reasons.push(`Pinned candidate ${s.pin} is in Room ${a.room} R${a.r+1} (not ground-floor front row).`)}
+ }else if(mod=='tch'){
+  const un=s.lec.filter(l=>l.d==null);
+  un.forEach(l=>{const od=s.R.only[l.prof];reasons.push(`Unplaced ${l.prof} (${l.sub}): ${od?`restricted to ${od.map(d=>D[d]).join('/')}; `:''}checked ${s.R.from}:00–${s.R.to}:00 window & max ${s.R.maxC} consecutive.`)});
+  Object.entries(s.R.only||{}).forEach(([p,ds])=>reasons.push(`Rule active: Prof. ${p} teaches only ${ds.map(d=>D[d]).join(', ')}.`));
+ }
+ if(!reasons.length)reasons.push('No conflicts or unplaced items found — every deterministic rule currently holds.');
+ el.style.display='block';
+ el.innerHTML=`<div class="usp-card"><div class="usp-head"><b>? Why can't I? — ${ZF.esc(N[mod])}</b><button type="button" onclick="this.closest('#why-panel').style.display='none'">Close</button></div><ul>${reasons.slice(0,12).map(r=>`<li>${ZF.esc(r)}</li>`).join('')}</ul>${reasons.length>12?`<small>…and ${reasons.length-12} more item(s).</small>`:''}</div>`}
+
+/* ---- Track E USP: What-if Draft vs Published Diff (USP #7) ---- */
+function diffSummary(m,cur,pub){const out=[];if(!pub)return out;
+ if(m=='cbcs'){const pm=new Map((pub.c||[]).map(c=>[c.name,c]));(cur.c||[]).forEach(c=>{const o=pm.get(c.name);const nf=c.d==null?'unplaced':`${D[c.d]} ${c.h}:00`,of=!o?'new':o.d==null?'unplaced':`${D[o.d]} ${o.h}:00`;if(!o||o.d!==c.d||o.h!==c.h)out.push(`${c.name}: ${of} → ${nf}`);pm.delete(c.name)});pm.forEach((_,k)=>out.push(`${k}: removed`))}
+ else if(m=='teams'){const pm=new Map((pub.st||[]).map(x=>[String(x.roll),x]));(cur.st||[]).forEach(x=>{const o=pm.get(String(x.roll));const nt=x.t==null?'tray':`Team ${x.t+1}`,ot=!o?'new':o.t==null?'tray':`Team ${o.t+1}`;if(!o||o.t!==x.t)out.push(`#${x.roll} ${x.name}: ${ot} → ${nt}`);pm.delete(String(x.roll))});pm.forEach(x=>out.push(`#${x.roll} ${x.name}: removed`))}
+ else if(m=='exam'){const pm=new Map();(pub.seats||[]).forEach(x=>{if(x.s)pm.set(x.s.roll,`Room ${x.room} R${x.r+1}-S${x.c+1}`)});const cm=new Map();(cur.seats||[]).forEach(x=>{if(x.s)cm.set(x.s.roll,`Room ${x.room} R${x.r+1}-S${x.c+1}`)});
+  cm.forEach((loc,r)=>{if(pm.get(r)!==loc)out.push(`${r}: ${pm.get(r)||'unseated'} → ${loc}`)});pm.forEach((loc,r)=>{if(!cm.has(r))out.push(`${r}: ${loc} → unseated`)})}
+ else if(m=='tch'){const pm=new Map((pub.lec||[]).map(l=>[l.prof+'|'+l.sub+'|'+l.id,l]));(cur.lec||[]).forEach(l=>{const o=pm.get(l.prof+'|'+l.sub+'|'+l.id);const nl=l.d==null?'unplaced':`${D[l.d]} ${l.h}:00 R${l.room}`,ol=!o?'new':o.d==null?'unplaced':`${D[o.d]} ${o.h}:00 R${o.room}`;if(!o||o.d!==l.d||o.h!==l.h||o.room!==l.room)out.push(`${l.prof} · ${l.sub}: ${ol} → ${nl}`);pm.delete(l.prof+'|'+l.sub+'|'+l.id)});pm.forEach(l=>out.push(`${l.prof} · ${l.sub}: removed`))}
+ return out}
+function openDiff(){let bg=$('#diff-modal');if(!bg){bg=document.createElement('div');bg.id='diff-modal';bg.className='zf-modal-bg';bg.onclick=e=>{if(e.target===bg)bg.classList.remove('open')};document.body.appendChild(bg)}
+ const pub=ZF.get(pk(mod)),pubData=pub&&pub.data?pub.data:null,diffs=diffSummary(mod,S[mod],pubData);
+ const body=!pubData?'<p style="color:var(--muted)">No published version exists yet for this module. Publish once to compare future what-if drafts.</p>'
+  :!diffs.length?'<p style="color:var(--ok);font-weight:600">✓ Your current draft matches the latest published version identically.</p>'
+  :`<p style="color:var(--muted)">${diffs.length} change(s) vs latest published version:</p><ul class="diff-list">${diffs.slice(0,25).map(d=>`<li>${ZF.esc(d)}</li>`).join('')}</ul>${diffs.length>25?`<small>…and ${diffs.length-25} more.</small>`:''}`;
+ bg.innerHTML=`<div class="zf-modal" role="dialog" aria-modal="true" aria-label="What-if diff vs published"><h3>⇄ What-if Diff — ${ZF.esc(N[mod])}</h3>${body}<div class="m-foot"><span style="color:var(--muted);font-size:12px">Draft is never published until you click Publish.</span><button type="button" onclick="document.getElementById('diff-modal').classList.remove('open')">Close</button></div></div>`;
+ bg.classList.add('open')}
+
 ZF.boot(['admin','teacher','student'],['zf_pub_cbcs','zf_pub_teams','zf_pub_exam','zf_pub_tch','zf_cbcs_{u}']).then(async U=>{
 window.U=U;const AL={admin:['cbcs','teams','exam','tch'],teacher:['teams'],student:['cbcs']}[U.r];
 window.pk=k=>k=='cbcs'&&U.r=='student'?'zf_cbcs_'+U.u:'zf_pub_'+k;

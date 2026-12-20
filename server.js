@@ -250,8 +250,31 @@ route('GET',/^\/api\/ai\/health$/,['admin'],async()=>{const gk=((await q("select
  const gq=groqKey&&process.env.GROQ_TEXT_MODEL?{configured:true,model:process.env.GROQ_TEXT_MODEL,...(await probe((process.env.GROQ_BASE_URL||'https://api.groq.com/openai/v1').replace(/\/+$/,'')+'/models',{Authorization:'Bearer '+groqKey}))}:{configured:false};
  return{order,providers:{gemini:gm,groq:gq}}});
 
+// --- Live calendar feed (USP #8: RFC-5545 .ics from saved CBCS plan or published lectures) ---
+const icsEsc=s=>String(s||'').replace(/[\\;,]/g,'\\$&').replace(/\r?\n/g,' ');
+const toIcs=items=>{const p=n=>String(n).padStart(2,'0'),b=new Date();b.setDate(b.getDate()-((b.getDay()+6)%7)+7);
+ const ev=items.filter(x=>x&&Number.isInteger(+x.d)&&Number.isInteger(+x.h)).map((x,i)=>{
+  const dt=new Date(b);dt.setDate(dt.getDate()+ +x.d);const f=`${dt.getFullYear()}${p(dt.getMonth()+1)}${p(dt.getDate())}`;
+  return `BEGIN:VEVENT\r\nUID:zf-${i}-${+x.d}-${+x.h}@zeroform\r\nSUMMARY:${icsEsc(x.summary)}\r\n${x.loc?'LOCATION:'+icsEsc(x.loc)+'\r\n':''}DTSTART:${f}T${p(+x.h)}0000\r\nDTEND:${f}T${p(+x.h+1)}0000\r\nRRULE:FREQ=WEEKLY;COUNT=16\r\nEND:VEVENT`});
+ return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//ZeroForm AI//Campus Calendar//EN\r\nCALSCALE:GREGORIAN\r\n${ev.join('\r\n')}${ev.length?'\r\n':''}END:VCALENDAR\r\n`};
+route('GET',/^\/api\/my\/calendar\.ics$/,'public',async({au,url,hdr})=>{
+ // Support Authorization header OR ?token= for calendar apps; both use stateless HMAC verification.
+ const tok=(hdr&&hdr.authorization||'').startsWith('Bearer ')?hdr.authorization.slice(7):(url.searchParams.get('token')||'');
+ let user=au;if(!user&&tok){const un=A.verify(tok);user=un&&(await q('select * from users where username=$1 and active',[un]))[0]}
+ if(!user)throw E(401,'Sign in required');
+ let items=[];
+ if(user.role=='student'){
+  const pl=(await q('select data from plans where username=$1 order by version desc limit 1',[user.username]))[0];
+  if(pl&&pl.data&&pl.data.data&&Array.isArray(pl.data.data.c))items=pl.data.data.c.filter(c=>c.d!=null).map(c=>({d:c.d,h:c.h,summary:c.name,loc:c.type||'CBCS'}));
+ }else{
+  const lv=(await q("select max(version) v from publications where module='tch'"))[0]?.v;
+  if(lv){const rows=user.role=='teacher'?await q('select day_i,hour_i,subject,room,prof from lectures where pub_version=$1 and lower(prof)=lower($2)',[lv,user.prof||user.name]):await q('select day_i,hour_i,subject,room,prof from lectures where pub_version=$1',[lv]);
+   items=rows.map(r=>({d:r.day_i,h:r.hour_i,summary:`${r.subject} (${r.prof})`,loc:`Room ${r.room}`}))}
+ }
+ return{_raw:toIcs(items),_type:'text/calendar; charset=utf-8',_name:`zeroform-${user.role}.ics`}});
+
 const body=req=>new Promise(ok=>{let b=[],n=0;req.on('data',d=>{n+=d.length;if(n<30e6)b.push(d)});req.on('end',()=>{try{ok(JSON.parse(Buffer.concat(b))||{})}catch{ok({})}})});
-const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css'},ORIGIN=process.env.CORS_ORIGIN||'*';
+const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.json':'application/json','.ico':'image/x-icon','.ics':'text/calendar; charset=utf-8'},ORIGIN=process.env.CORS_ORIGIN||'*';
 const send=(res,c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
 const PUBLIC_PAGES=['/','/product','/workflows/course-planner','/workflows/student-arrangement','/workflows/exam-seating','/workflows/faculty-schedule','/security','/privacy','/contact'];
 const base=req=>(req.headers['x-forwarded-proto']||'http')+'://'+req.headers.host;
@@ -270,6 +293,8 @@ const server=http.createServer(async(req,res)=>{
   let au=null;if(rt.roles!='public'){const un=A.verify((req.headers.authorization||'').slice(7));au=un&&(await q('select * from users where username=$1 and active',[un]))[0];
    if(!au)throw E(401,'Sign in required');if(rt.roles!='any'&&!rt.roles.includes(au.role))throw E(403,'Not allowed')}
   const b=['POST','PUT','PATCH'].includes(req.method)?await body(req):{};
-  send(res,200,await rt.fn({au,b,url,m:p.match(rt.re),ip:req.socket.remoteAddress}))}
+  const out=await rt.fn({au,b,url,hdr:req.headers,m:p.match(rt.re),ip:req.socket.remoteAddress});
+  if(out&&typeof out._raw==='string'){res.writeHead(200,{'Content-Type':out._type||'text/plain','Content-Disposition':`inline; filename="${out._name||'export.txt'}"`});return res.end(out._raw)}
+  send(res,200,out)}
  catch(e){if(!e.status)console.error(e);send(res,e.status||500,{error:e.status?e.message:'Server error'})}});
 db.init().then(m=>server.listen(PORT,()=>console.log(`ZeroForm AI → http://localhost:${PORT}  (db: ${m})`))).catch(e=>{console.error('DB init failed:',e.message);process.exit(1)});
