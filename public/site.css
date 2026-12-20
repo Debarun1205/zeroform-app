@@ -164,6 +164,8 @@ footer.sf .fine{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.12);padd
 .cta-primary:hover{transform:translateY(-2px);box-shadow:0 16px 38px rgba(124,58,237,.62);filter:brightness(1.06)}
 .cta-light{display:inline-flex;align-items:center;justify-content:center;padding:14px 32px;border-radius:99px;background:#fff;color:#6d28d9!important;font-weight:700;font-size:16px;text-decoration:none;border:2px solid #c4b5fd;box-shadow:0 8px 24px rgba(0,0,0,.22);transition:transform var(--t),background var(--t)}
 .cta-light:hover{transform:translateY(-2px);background:#f5f3ff}
+.cta-mag{display:inline-flex;align-items:center;gap:8px;padding:14px 26px;border-radius:99px;background:rgba(255,255,255,.09);color:#f3f4f6!important;font-weight:700;font-size:15.5px;text-decoration:none;border:1px solid rgba(196,181,253,.42);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:transform var(--t),background var(--t),border-color var(--t)}
+.cta-mag:hover{transform:translateY(-2px);background:rgba(124,58,237,.32);border-color:#c4b5fd}
 
 /* Track E USP section on landing page */
 .usp-sec{background:linear-gradient(180deg,#090910 0%,#10101e 100%);color:#f3f4f6;border-block:1px solid rgba(196,181,253,.14)}

@@ -42,6 +42,21 @@ async function init(){const SQL=fs.readFileSync(path.join(__dirname,'schema.sql'
     await q('insert into workspaces(owner,title,module,lifecycle,data_state,version,data) values($1,$2,$3,$4,$5,$6,$7)',['admin','Capstone Project Team Roster (Sample)','teams','VALIDATED','Sample',2,'{}']);
     await q('insert into workspaces(owner,title,module,lifecycle,data_state,version,data) values($1,$2,$3,$4,$5,$6,$7)',['admin','Mid-Semester Hall Seating Block C (Sample)','exam','NEEDS_REVIEW','Sample',1,'{}']);
     await q('insert into workspaces(owner,title,module,lifecycle,data_state,version,data) values($1,$2,$3,$4,$5,$6,$7)',['admin','Department Faculty Weekly Timetable (Sample)','tch','DRAFT','Sample',1,'{}'])}
+   const[{n:ac}]=await q('select count(*)::int as n from achievements');
+   if(!ac){
+    const demoAch=[
+     ['student','research','Low-Power Edge Inference for Smart Campus Sensors','Published peer-reviewed work on quantized tinyML models for occupancy and energy monitoring across lecture halls.','IEEE Access 2026','https://ieeexplore.ieee.org/','2026-12','featured','admin'],
+     ['student','cgpa','Semester 5 Academic Excellence — Rank 1','Achieved top department standing across core CS, ML, DBMS, and Cloud labs with zero backlogs.','9.62 CGPA','','2026-12','featured','admin'],
+     ['student','certificate','AWS Certified Cloud Practitioner','Completed foundational cloud architecture, IAM security, and cost optimization certification.','Score 912/1000','https://aws.amazon.com/certification/','2026-12','approved','admin'],
+     ['student','award','Winner — Hack Sangram (Kernel 1.0)','Built ZeroForm AI: a multimodal scan-speak-drag campus workspace with deterministic clash verification.','1st Place','','2026-12','approved','admin'],
+     ['student','research','Transformer Pruning for Regional Language ASR','Co-authored study improving Bengali and Hindi speech command latency by reducing attention heads.','ACL Workshop 2026','','2026-12','approved','admin'],
+     ['student','certificate','DeepLearning.AI Generative AI with LLMs','Completed hands-on fine-tuning, RLHF, and RAG evaluation labs.','Verified Certificate','https://www.coursera.org/','2026-12','pending',null]];
+    for(const a of demoAch)await q('insert into achievements(username,category,title,description,metric,link_url,month_key,status,reviewed_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9)',a)}
+   const[{n:mg}]=await q('select count(*)::int as n from magazines');
+   if(!mg){
+    const pubRows=await q("select a.id::int as id,u.name as student,coalesce(u.roll,'') as roll,a.category,a.title,a.description,a.metric,a.link_url as link,a.file_name as \"fileName\",a.file_mime as \"fileMime\",a.file_data as \"fileData\",a.month_key as month,a.status from achievements a join users u on u.username=a.username where a.status in ('approved','featured') order by (a.status='featured') desc,a.created_at desc");
+    if(pubRows.length)await q('insert into magazines(month_key,title,editorial,featured_ids,snapshot,published_by) values($1,$2,$3,$4,$5,$6)',
+     ['2026-12','ZeroForm Campus Digest — Winter 2026','Welcome to our inaugural open-access monthly magazine! Here we celebrate student research breakthroughs, cloud & AI certifications, hackathon wins, and academic excellence across the campus.',JSON.stringify(pubRows.map(r=>r.id)),JSON.stringify(pubRows),'admin'])}
   }}
  return mode}
 const q=(sql,p=[])=>(pool?pool.query(sql,p):pg.query(sql,p)).then(rows);

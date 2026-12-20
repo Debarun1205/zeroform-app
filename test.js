@@ -175,7 +175,7 @@ const exam=(roll,row)=>({data:{seats:[{room:101,r:row,c:3,s:{roll,b:'IT'}},{room
  t('achievements: admin features achievement',aApr.s==200&&aApr.j.status=='featured');
  t('achievements: student cannot publish magazine -> 403',(await call('/api/magazines',St,{month:'2026-12',title:'No'})).s==403);
  const magPub=await call('/api/magazines',A,{month:'2026-12',title:'December 2026 Digest',editorial:'Proud of our scholars!'});
- t('magazines: admin publishes monthly magazine',magPub.s==200&&magPub.j.count==1);
+ t('magazines: admin publishes monthly magazine',magPub.s==200&&magPub.j.count>=1);
  const magList=await call('/api/magazines','');
  t('magazines: publicly readable without sign-in',magList.s==200&&Array.isArray(magList.j)&&magList.j.some(m=>m.title=='December 2026 Digest'&&m.items.some(i=>i.title=='Edge AI Paper'&&i.featured)));
  srv.kill();await new Promise(r=>setTimeout(r,800));await start();
