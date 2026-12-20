@@ -62,13 +62,17 @@ route('GET',/^\/api\/stats$/,['admin'],async()=>({users:(await q('select count(*
 // --- backup / restore (disaster recovery on free tiers) ---
 route('GET',/^\/api\/backup$/,['admin'],async({au})=>{await audit(au.username,'backup download');return backup.exportAll()});
 route('POST',/^\/api\/restore$/,['admin'],async({au,b})=>{if(b.app!='zeroform-ai')throw E(400,'Not a ZeroForm backup');const r=await backup.importAll(b);await audit(au.username,'restore',JSON.stringify(r));return r});
-// --- Gemini proxy ---
+// --- Gemini proxy / Structured AI extraction (routed via src/ai/router.js; CP-36, CP-45, CP-48, CP-49, CP-74) ---
 route('POST',/^\/api\/key$/,['admin'],async({b})=>{await q('insert into settings(key,value) values($1,$2) on conflict(key) do update set value=$2',['gemini_key',String(b.key||'')]);return{ok:1}});
-route('POST',/^\/api\/extract$/,'any',async({au,b})=>{const key=((await q("select value from settings where key='gemini_key'"))[0]||{}).value||process.env.GEMINI_API_KEY;
- if(!key)throw E(400,'Gemini key not set — admin: press 🔑 in the workspace, or set GEMINI_API_KEY');
- const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:b.mime,data:b.data}},{text:String(b.prompt)+' Output only JSON.'}]}],generationConfig:{responseMimeType:'application/json'}})});
- const j=await r.json();await audit(au.username,'AI scan');return JSON.parse(j.candidates[0].content.parts[0].text)});
+route('POST',/^\/api\/extract$/,'any',async({au,b})=>{
+ const now=Date.now(),rec=(aiHits.get(au.username)||[]).filter(x=>now-x<6e4);if(rec.length>=AI_RATE)throw E(429,'Too many AI requests, wait a minute');aiHits.set(au.username,[...rec,now]);
+ const m=b.module?mod(String(b.module)):(au.role=='student'?'cbcs':au.role=='teacher'?'teams':'cbcs');
+ if(!(au.role=='admin'||(au.role=='teacher'&&m=='teams')||(au.role=='student'&&m=='cbcs')))throw E(403,'Not allowed for this module');
+ const gk=((await q("select value from settings where key='gemini_key'"))[0]||{}).value||process.env.GEMINI_API_KEY;
+ const r=await AI.extractDocument({module:m,mime:b.mime,data:b.data,prompt:b.prompt},{keys:{gemini:gk}});
+ console.log(`ai extract module=${m} provider=${r.provider} rows=${r.rows.length} ms=${r.latencyMs} attempts=${r.attempts.map(a=>a.provider+':'+(a.ok?'ok':a.skipped||a.status)).join(',')}`);
+ await audit(au.username,'AI scan',`${m} · ${r.provider} · ${r.rows.length} row(s)`);
+ return r});
 
 // --- Multiple Workspaces CRUD API (CP-15, CP-33) ---
 const LIFECYCLES=['DRAFT','GENERATED','VALIDATED','NEEDS_REVIEW','PUBLISHED'];

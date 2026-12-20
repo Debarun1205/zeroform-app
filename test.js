@@ -47,7 +47,9 @@ const exam=(roll,row)=>({data:{seats:[{room:101,r:row,c:3,s:{roll,b:'IT'}},{room
  t('student cannot read another plan',(await call('/api/plan?u=teacher',St)).j.version==2);
  t('password change',(await call('/api/password',St,{old:'stud123',new:'newpass1'})).s==200&&!!(await L('student','newpass1')).token);
  t('audit log populated',(await call('/api/log',A)).j.length>8);t('stats',(await call('/api/stats',A)).j.modules.length==3);
- t('AI extract w/o key → clean 400',(await call('/api/extract',A,{mime:'image/png',data:'',prompt:'x'})).s==400);
+ t('AI extract w/o key → clean 400',(await call('/api/extract',A,{module:'cbcs',mime:'image/png',data:Buffer.from('ok').toString('base64'),prompt:'x'})).s==400);
+ t('AI extract rejects bad MIME → 400',(await call('/api/extract',A,{module:'cbcs',mime:'application/x-msdownload',data:'QQ==',prompt:'x'})).s==400);
+ t('AI extract enforces module roles (student ≠ exam, teacher ≠ tch)',(await call('/api/extract',St,{module:'exam',mime:'image/png',data:'QQ=='})).s==403&&(await call('/api/extract',Te,{module:'tch',mime:'image/png',data:'QQ=='})).s==403);
 
  t('exam: student on broken desk rejected (422)',(await call('/api/publish/exam',A,{data:{seats:[{room:101,r:0,c:0,bk:true,s:{roll:'IT-9',b:'IT'}}]}})).s==422);
  t('tch: teacher double-booking rejected',(await call('/api/publish/tch',A,{data:{lec:[{prof:'Sen',sub:'A',room:201,d:0,h:10},{prof:'Sen',sub:'B',room:202,d:0,h:10}]}})).s==422);

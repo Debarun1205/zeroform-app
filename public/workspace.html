@@ -344,10 +344,14 @@ function commitImport(){if(!importDraft)return;const kept=importDraft.rows.filte
 function setKey(){const k=prompt('Gemini API key (stored on the server, admin only):');if(k)ZF.api('/api/key',{key:k}).then(()=>log('Key saved on server'),e=>log(e.message,0))}
 const b64=f=>new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result.split(',')[1]);x.readAsDataURL(f)});
 async function ingest(f){
- try{let rows,kind='ai';
+ try{let rows,kind='ai',via='';
   if(/\.csv$/i.test(f.name)){kind='csv';rows=parseCSV(await f.text())}
-  else{log('AI is reading the document…');rows=await ZF.api('/api/extract',{mime:f.type||'application/pdf',data:await b64(f),prompt:M[mod].prompt})}
-  openImportReview(rows,f.name,kind)}
+  else{log('AI is reading the document…');
+   const res=await ZF.api('/api/extract',{module:mod,mime:f.type||'application/pdf',data:await b64(f),prompt:M[mod].prompt});
+   rows=Array.isArray(res)?res:(res&&Array.isArray(res.rows)?res.rows:[]);
+   via=res&&res.provider?' via '+res.provider:''}
+  openImportReview(rows,f.name,kind);
+  if(via&&rows.length)log(`AI read ${rows.length} record(s) from ${f.name}${via}. Review before importing.`)}
  catch(e){log('Could not read file: '+e.message,0)}}
 $('#file').onchange=e=>e.target.files[0]&&ingest(e.target.files[0]);
 document.body.ondragover=e=>e.preventDefault();document.body.ondrop=e=>{if(e.dataTransfer.files[0]){e.preventDefault();ingest(e.dataTransfer.files[0])}};

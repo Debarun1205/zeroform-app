@@ -21,11 +21,15 @@ function createRouter({ timeoutMs = 20000, retryDelayMs = 400, breakerFails = 3,
   async function tryProviders(providers, task) {
     const t0 = now(), attempts = [];
     for (const p of providers) {
+      if (task.inlineData && p.supportsInline && !p.supportsInline(task.inlineData.mimeType)) {
+        attempts.push({ provider: p.name, ok: false, skipped: 'unsupported-mime' });
+        continue;
+      }
       const s = st(p.name);
       if (s.openUntil > now()) { attempts.push({ provider: p.name, ok: false, skipped: 'circuit-open' }); continue; }
       const a0 = now();
       try {
-        let msgs = [{ role: 'user', text: task.user }];
+        let msgs = [{ role: 'user', text: task.user, ...(task.inlineData ? { inlineData: task.inlineData } : {}) }];
         let text = await callWithRetry(p, { system: task.system, messages: msgs });
         let v = task.validate(text), repaired = false;
         if (!v.ok) {

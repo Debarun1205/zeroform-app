@@ -63,11 +63,11 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-33](spec/max-checkpoints/checkpoints/CP-33_workspace-crud-api.md) | Workspace CRUD API | ✅ | `GET/POST/PUT/DELETE /api/workspaces` (role-scoped, versioned drafts, Neon Postgres) |
 | [CP-34](spec/max-checkpoints/checkpoints/CP-34_dataset-import-api.md) | Dataset import API | ⬜ | CSV parsed client-side; no import API |
 | [CP-35](spec/max-checkpoints/checkpoints/CP-35_rule-interpretation-api.md) | Rule interpretation API | 🟡 | Merged Claude A1 + Antigravity A1 (`POST /api/ai/parse-command`, schema-repair, PII masking, rate limit) |
-| [CP-36](spec/max-checkpoints/checkpoints/CP-36_document-extraction-api.md) | Document extraction API | 🟡 | /api/extract (Gemini only, hardcoded model, no schema validation) |
-| [CP-37](spec/max-checkpoints/checkpoints/CP-37_validation-api.md) | Validation API | 🟡 | Server check() on publish/plan; no standalone /validate endpoint |
+| [CP-36](spec/max-checkpoints/checkpoints/CP-36_document-extraction-api.md) | Document extraction API | ✅ | `/api/extract` migrated onto `src/ai/router.js` (module ACL, rate limit, MIME/size check, schema repair) |
+| [CP-37](spec/max-checkpoints/checkpoints/CP-37_validation-api.md) | Validation API | ✅ | Standalone `POST /api/validate/:mod` + server `check()`/`report()` gate |
 | [CP-38](spec/max-checkpoints/checkpoints/CP-38_generation-api.md) | Generation API | ⬜ | Solvers run client-side in workspace.html |
-| [CP-39](spec/max-checkpoints/checkpoints/CP-39_export-api-and-file-generation.md) | Export API and file generation | ⬜ | Exports are client-side (print window, .ics) |
-| [CP-40](spec/max-checkpoints/checkpoints/CP-40_api-rate-limits-and-abuse-controls.md) | API rate limits and abuse controls | 🟡 | Login attempt limiter only (in-memory) |
+| [CP-39](spec/max-checkpoints/checkpoints/CP-39_export-api-and-file-generation.md) | Export API and file generation | 🟡 | Live RFC-5545 `GET /api/my/calendar.ics` + client-side PDF/Excel/CSV/ICS modal |
+| [CP-40](spec/max-checkpoints/checkpoints/CP-40_api-rate-limits-and-abuse-controls.md) | API rate limits and abuse controls | 🟡 | Per-user rate limits on login, `/api/validate`, `/api/ai/parse-command`, and `/api/extract` |
 
 ## PHASE 05 — INPUT, IMPORT & AI CAPABILITIES
 
@@ -76,12 +76,12 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-41](spec/max-checkpoints/checkpoints/CP-41_csv-template-and-mapping-ui.md) | CSV template and mapping UI | ✅ | `public/imports.html`: template download, auto-map synonyms, exclusive locking, dup/error counts |
 | [CP-42](spec/max-checkpoints/checkpoints/CP-42_csv-parser-and-normalization.md) | CSV parser and normalization | ✅ | `parseCSV()` in `workspace.html` handles BOM, quotes, escaped quotes, CRLF/LF |
 | [CP-43](spec/max-checkpoints/checkpoints/CP-43_manual-data-entry.md) | Manual data entry | ✅ | `public/manual.html`: schema-driven form per workflow → creates saved workspace |
-| [CP-44](spec/max-checkpoints/checkpoints/CP-44_ai-provider-adapter.md) | AI provider adapter | 🟡 | Merged `src/ai/{index,router,gemini,groq,schemas,safety,regex-tier}.js` + `GET /api/ai/health` (`/api/extract` still direct) |
-| [CP-45](spec/max-checkpoints/checkpoints/CP-45_structured-ai-extraction.md) | Structured AI extraction | 🟡 | Gemini JSON mime only; no schema validation/repair/confidence |
+| [CP-44](spec/max-checkpoints/checkpoints/CP-44_ai-provider-adapter.md) | AI provider adapter | ✅ | Both `/api/ai/parse-command` and `/api/extract` routed via `src/ai/{index,router,gemini,groq,schemas,safety,regex-tier}.js` |
+| [CP-45](spec/max-checkpoints/checkpoints/CP-45_structured-ai-extraction.md) | Structured AI extraction | ✅ | `validateExtractedRows()` per module, strips unknown fields, 1 repair retry, confidence/source output for `#import-review` |
 | [CP-46](spec/max-checkpoints/checkpoints/CP-46_ai-rule-interpretation-and-confirmation.md) | AI rule interpretation and confirmation | 🟡 | `#prop` confirmation chips with `role="switch"`, `HARD`/`SOFT` toggle, Apply/Dismiss |
-| [CP-47](spec/max-checkpoints/checkpoints/CP-47_voice-input-enhancement.md) | Voice input enhancement | 🟡 | Web Speech + text fallback; no language selection/Bengali/Hindi |
-| [CP-48](spec/max-checkpoints/checkpoints/CP-48_ai-fallback-and-graceful-degradation.md) | AI fallback and graceful degradation | 🟡 | Gemini → Groq → built-in regex → example + offline fallback (`/api/extract` still single-provider) |
-| [CP-49](spec/max-checkpoints/checkpoints/CP-49_prompt-safety-and-data-minimization.md) | Prompt safety and data minimization | 🟡 | Free-text roll/prof masking + hallucination guard + `<user_text>` delimiter (commands only) |
+| [CP-47](spec/max-checkpoints/checkpoints/CP-47_voice-input-enhancement.md) | Voice input enhancement | 🟡 | Web Speech + text fallback + cycling `EN`/`বাংলা`/`हिन्दी` selector |
+| [CP-48](spec/max-checkpoints/checkpoints/CP-48_ai-fallback-and-graceful-degradation.md) | AI fallback and graceful degradation | ✅ | Gemini → Groq (text/CSV) → built-in regex → examples; clean 400/502 keeps CSV/manual/sample unblocked |
+| [CP-49](spec/max-checkpoints/checkpoints/CP-49_prompt-safety-and-data-minimization.md) | Prompt safety and data minimization | ✅ | `<user_text>`/`<document_text>` delimiting, roll/prof masking, hallucination guard, header-only keys, safe audit logs |
 | [CP-50](spec/max-checkpoints/checkpoints/CP-50_import-provenance-and-user-correction.md) | Import provenance and user correction | ✅ | `#import-review` panel with source/row provenance, confidence dots, inline edits, Accept all ≥ 90%, undo |
 
 ## PHASE 06 — SCHEDULING, ALLOCATION & VALIDATION ENGINE
@@ -121,7 +121,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 |---|---|---|---|
 | [CP-72](spec/max-checkpoints/checkpoints/CP-72_authentication-decision-and-implementation.md) | Authentication decision and implementation | 🟡 | scrypt + stateless HMAC tokens; no reset/MFA/verification |
 | [CP-73](spec/max-checkpoints/checkpoints/CP-73_authorization-and-ownership-checks.md) | Authorization and ownership checks | 🟡 | Role ACL + student privacy via /api/my; tested |
-| [CP-74](spec/max-checkpoints/checkpoints/CP-74_input-and-file-security.md) | Input and file security | 🟡 | Output escaping + headers; no upload size/type/signature checks |
+| [CP-74](spec/max-checkpoints/checkpoints/CP-74_input-and-file-security.md) | Input and file security | 🟡 | Output escaping, headers, MIME/size/base64 checks on `/api/extract` & achievement proof uploads |
 | [CP-75](spec/max-checkpoints/checkpoints/CP-75_secrets-and-dependency-security.md) | Secrets and dependency security | 🟡 | Secrets via env; no dependency audit/CI |
 | [CP-76](spec/max-checkpoints/checkpoints/CP-76_privacy-and-data-retention.md) | Privacy and data retention | 🟡 | Draft /privacy page; no retention config |
 | [CP-77](spec/max-checkpoints/checkpoints/CP-77_observability-and-audit-events.md) | Observability and audit events | 🟡 | audit_log table + admin view |
@@ -144,7 +144,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-89](spec/max-checkpoints/checkpoints/CP-89_user-documentation-and-handover.md) | User documentation and handover | 🟡 | README/DEPLOY/AGENTS/HANDOFF exist; no end-user guide |
 | [CP-90](spec/max-checkpoints/checkpoints/CP-90_final-approval-git-and-deployment-gate.md) | Final approval, Git and deployment gate | ⬜ | Gate not executed |
 
-**Tally:** ✅ 17 · 🟡 56 · ⬜ 18 (total 91).
+**Tally:** ✅ 23 · 🟡 51 · ⬜ 17 (total 91).
 
 ## Earlier package: functional requirements (docs/spec/production-docs)
 | FR | Requirement | Status |

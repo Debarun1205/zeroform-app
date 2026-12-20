@@ -107,4 +107,91 @@ const EXAMPLES = {
   tch: ['Schedule between 9 AM and 5 PM, no more than three consecutive lectures, Prof Sen only Monday and Tuesday'],
 };
 
-module.exports = { RULES, cleanRule, validateProposals, describe, EXAMPLES, MAX_PROPOSALS };
+// ---- Document extraction schemas (POST /api/extract; CP-45, CP-49, CP-74) ----
+const EXTRACT_ALLOWED_MIMES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'text/plain', 'text/csv']);
+const MAX_EXTRACT_BYTES = 6 * 1024 * 1024;
+const MAX_EXTRACT_ROWS = 200;
+const str = (max, req = true) => v => {
+  if (v === undefined || v === null) return req ? undefined : '';
+  const s = String(v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+  return req && !s ? undefined : s;
+};
+const EXTRACT_SCHEMAS = {
+  cbcs: {
+    doc: '{"name": "course name", "credits": 1-40, "type": "core"|"elective"|"lab", "confidence": 0..1, "source": {"hint": "p.1"}}',
+    clean(r) {
+      const name = str(120, true)(r.name);
+      if (!name) return { error: 'name is required' };
+      const crRaw = r.credits === undefined || r.credits === null || r.credits === '' ? 3 : r.credits;
+      const credits = int(1, 40)(crRaw);
+      if (credits === undefined) return { error: 'credits must be an integer 1..40' };
+      const type = r.type === undefined || r.type === null || r.type === '' ? 'core' : oneOf('core', 'elective', 'lab')(String(r.type));
+      if (!type) return { error: 'type must be core, elective, or lab' };
+      return { row: { name, credits, type } };
+    },
+  },
+  teams: {
+    doc: '{"roll": 1-99999 or "IT-042", "name": "student name", "gender": "M"|"F", "skill": "Frontend|Backend|ML|...", "confidence": 0..1, "source": {"hint": "row 1"}}',
+    clean(r) {
+      const name = str(80, true)(r.name);
+      if (!name) return { error: 'name is required' };
+      const rollNum = int(1, 99999)(r.roll);
+      const rollStr = rollNum !== undefined ? rollNum : str(20, true)(r.roll);
+      if (rollStr === undefined) return { error: 'roll is required' };
+      const gRaw = r.gender === undefined || r.gender === null || r.gender === '' ? 'M' : String(r.gender).trim().charAt(0).toUpperCase();
+      if (gRaw !== 'M' && gRaw !== 'F') return { error: 'gender must be M or F' };
+      const skill = str(40, false)(r.skill) || 'General';
+      return { row: { roll: rollStr, name, gender: gRaw, skill } };
+    },
+  },
+  exam: {
+    doc: '{"roll": "IT-042", "branch": "IT"|"ECE"|..., "confidence": 0..1, "source": {"hint": "p.1"}}',
+    clean(r) {
+      const rollRaw = str(20, true)(r.roll);
+      if (!rollRaw) return { error: 'roll is required' };
+      const rollVal = rollRaw.toUpperCase();
+      const bIn = str(20, false)(r.branch);
+      const branch = (bIn || (rollVal.includes('-') ? rollVal.split('-')[0] : 'GEN')).toUpperCase();
+      return { row: { roll: rollVal, branch } };
+    },
+  },
+  tch: {
+    doc: '{"prof": "surname", "subject": "subject name", "hours": 1-20, "confidence": 0..1, "source": {"hint": "p.1"}}',
+    clean(r) {
+      const prof = str(60, true)(r.prof);
+      if (!prof) return { error: 'prof is required' };
+      const subject = str(80, true)(r.subject);
+      if (!subject) return { error: 'subject is required' };
+      const hRaw = r.hours === undefined || r.hours === null || r.hours === '' ? 2 : r.hours;
+      const hours = int(1, 20)(hRaw);
+      if (hours === undefined) return { error: 'hours must be an integer 1..20' };
+      return { row: { prof, subject, hours } };
+    },
+  },
+};
+
+function validateExtractedRows(module, obj) {
+  const spec = EXTRACT_SCHEMAS[module];
+  if (!spec) return { ok: false, errors: ['unknown module'] };
+  const list = Array.isArray(obj) ? obj : (obj && typeof obj === 'object' && Array.isArray(obj.rows) ? obj.rows : null);
+  if (!list) return { ok: false, errors: ['reply must be a JSON object like {"rows":[...]}'] };
+  if (list.length > MAX_EXTRACT_ROWS) return { ok: false, errors: [`at most ${MAX_EXTRACT_ROWS} rows`] };
+  const errors = [], rows = [], warnings = [];
+  list.forEach((r, i) => {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) { errors.push(`rows[${i}] must be an object`); return; }
+    const c = spec.clean(r);
+    if (c.error) { errors.push(`rows[${i}]: ${c.error}`); return; }
+    const confNum = Number(r.confidence);
+    const confidence = Number.isFinite(confNum) ? Math.min(1, Math.max(0, confNum)) : 0.85;
+    if (confidence < 0.7) warnings.push(`rows[${i}] has low confidence (${Math.round(confidence * 100)}%) — review before importing`);
+    const hint = r.source && typeof r.source === 'object' && r.source.hint ? String(r.source.hint).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60) : '';
+    rows.push({ ...c.row, confidence, source: hint ? { hint } : {} });
+  });
+  if (errors.length) return { ok: false, errors };
+  return { ok: true, errors: [], value: { rows, warnings } };
+}
+
+module.exports = {
+  RULES, cleanRule, validateProposals, describe, EXAMPLES, MAX_PROPOSALS,
+  EXTRACT_SCHEMAS, EXTRACT_ALLOWED_MIMES, MAX_EXTRACT_BYTES, MAX_EXTRACT_ROWS, validateExtractedRows,
+};
