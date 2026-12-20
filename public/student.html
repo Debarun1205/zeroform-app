@@ -17,6 +17,7 @@
 </div>
 <div class=c id="sec-att"><h3><span>📊 Attendance Records</span><span id="att-badge" class="pill muted">…</span></h3><div id="att-bars"></div><table id="att-tb" style="margin-top:12px"></table></div>
 <div class=c id="sec-tt"><h3>📅 My semester timetable</h3><div id=tt></div><p style="margin-top:14px"><a class="b primary" href="workspace.html?m=cbcs">Plan / edit my CBCS registration</a></p></div>
+<div class=c id="recent-ws"></div>
 <div class=c id="sec-fb"><h3>💬 Subject &amp; Teacher Feedback</h3>
   <div class="row-inline" style="margin-bottom:8px">
     <input id="fb-prof" placeholder="Professor (e.g. Sen)" style="flex:1;min-width:130px">
@@ -92,5 +93,5 @@ ZF.boot(['student'],['zf_cbcs_{u}']).then(async me=>{ME=me;ZF.nav(me);const Y=aw
  $('#seat').innerHTML=Y.seat?`<div class=big>Room ${Y.seat.room}</div><p>Row ${Y.seat.row}, Seat ${Y.seat.seat} ${Y.seat.ground?'· ground floor':''}</p><span class=m>Roll ${ZF.esc(me.roll)}</span>`:'<p class=m>Seating not published yet.</p>';
  $('#team').innerHTML=Y.team?`<div class=big>Team ${Y.team.no}</div><p>${Y.team.members.map(x=>`#${ZF.esc(x.roll)} ${ZF.esc(x.name)} <span class=m>(${ZF.esc(x.skill)})</span>`).join('<br>')}</p>`:'<p class=m>No team assigned yet.</p>';
  $('#tt').innerHTML=C?ZF.grid([8,9,10,11,12,13,14,15,16],(d,h)=>C.data.c.filter(c=>c.d==d&&c.h==h).map(c=>`<b>${ZF.esc(c.name)}</b><br><span class=m>${ZF.esc(c.cr)} cr</span>`).join('')):'<p class=m>You have not saved a timetable yet — open the planner and press Save.</p>';
- loadCampus();loadBadges()});
+ loadCampus();loadBadges();ZF.mountWorkspaces('#recent-ws','student')});
 </script></body></html>

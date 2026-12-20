@@ -36,6 +36,12 @@ async function init(){const SQL=fs.readFileSync(path.join(__dirname,'schema.sql'
    const[{n:pl}]=await q('select count(*)::int as n from placements');
    if(!pl){await q('insert into placements(company,role_title,drive_date,eligibility,status) values($1,$2,$3,$4,$5)',['Acme Cloud Labs','SWE Intern (2027)','2027-01-12','CGPA ≥ 7.0 · IT/CSE/ECE','open']);
     await q('insert into placements(company,role_title,drive_date,eligibility,status) values($1,$2,$3,$4,$5)',['DataBridge AI','ML Engineer Trainee','2027-01-19','CGPA ≥ 7.5 · IT/CSE','open'])}
+   const[{n:wn}]=await q('select count(*)::int as n from workspaces');
+   if(!wn){
+    await q('insert into workspaces(owner,title,module,lifecycle,data_state,version,data) values($1,$2,$3,$4,$5,$6,$7)',['admin','Fall 2026 CSE CBCS Course Plan (Sample)','cbcs','GENERATED','Sample',1,'{}']);
+    await q('insert into workspaces(owner,title,module,lifecycle,data_state,version,data) values($1,$2,$3,$4,$5,$6,$7)',['admin','Capstone Project Team Roster (Sample)','teams','VALIDATED','Sample',2,'{}']);
+    await q('insert into workspaces(owner,title,module,lifecycle,data_state,version,data) values($1,$2,$3,$4,$5,$6,$7)',['admin','Mid-Semester Hall Seating Block C (Sample)','exam','NEEDS_REVIEW','Sample',1,'{}']);
+    await q('insert into workspaces(owner,title,module,lifecycle,data_state,version,data) values($1,$2,$3,$4,$5,$6,$7)',['admin','Department Faculty Weekly Timetable (Sample)','tch','DRAFT','Sample',1,'{}'])}
   }}
  return mode}
 const q=(sql,p=[])=>(pool?pool.query(sql,p):pg.query(sql,p)).then(rows);

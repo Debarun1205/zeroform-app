@@ -32,7 +32,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-12](spec/max-checkpoints/checkpoints/CP-12_form-and-validation-experience.md) | Form and validation experience | 🟡 | Sign-in only; no inline validation framework |
 | [CP-13](spec/max-checkpoints/checkpoints/CP-13_landing-page.md) | Landing page | ✅ | Track C overhaul: canonical, OG/Twitter, JSON-LD `SoftwareApplication`, ambient hero, role shortcuts |
 | [CP-14](spec/max-checkpoints/checkpoints/CP-14_dashboard-overview.md) | Dashboard overview | 🟡 | Basic admin/teacher/student overviews |
-| [CP-15](spec/max-checkpoints/checkpoints/CP-15_workspace-creation-flow.md) | Workspace creation flow | ⬜ | No workspace/project concept; four fixed modules |
+| [CP-15](spec/max-checkpoints/checkpoints/CP-15_workspace-creation-flow.md) | Workspace creation flow | ✅ | Recent Workspaces panel + filter pills + `+ New Workspace` modal + `?ws=<id>` save/load |
 | [CP-16](spec/max-checkpoints/checkpoints/CP-16_shared-workspace-layout.md) | Shared workspace layout | 🟡 | Single workspace page with module tabs |
 | [CP-17](spec/max-checkpoints/checkpoints/CP-17_responsive-and-mobile-layout.md) | Responsive and mobile layout | 🟡 | Public site responsive; workspace/portals not tested on mobile |
 | [CP-18](spec/max-checkpoints/checkpoints/CP-18_accessibility-baseline.md) | Accessibility baseline | 🟡 | Keyboard card pick-up/drop (`Tab`/`Enter`/`Esc`), `aria-live`, focus rings, skip links |
@@ -60,7 +60,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 |---|---|---|---|
 | [CP-31](spec/max-checkpoints/checkpoints/CP-31_server-service-architecture.md) | Server service architecture | 🟡 | route() table in server.js + src/ helpers; not service-layered |
 | [CP-32](spec/max-checkpoints/checkpoints/CP-32_api-response-and-error-standard.md) | API response and error standard | 🟡 | {error} JSON + HTTP codes; no envelope/error codes/requestId |
-| [CP-33](spec/max-checkpoints/checkpoints/CP-33_workspace-crud-api.md) | Workspace CRUD API | ⬜ | Publications are not workspaces/projects |
+| [CP-33](spec/max-checkpoints/checkpoints/CP-33_workspace-crud-api.md) | Workspace CRUD API | ✅ | `GET/POST/PUT/DELETE /api/workspaces` (role-scoped, versioned drafts, Neon Postgres) |
 | [CP-34](spec/max-checkpoints/checkpoints/CP-34_dataset-import-api.md) | Dataset import API | ⬜ | CSV parsed client-side; no import API |
 | [CP-35](spec/max-checkpoints/checkpoints/CP-35_rule-interpretation-api.md) | Rule interpretation API | 🟡 | Merged Claude A1 + Antigravity A1 (`POST /api/ai/parse-command`, schema-repair, PII masking, rate limit) |
 | [CP-36](spec/max-checkpoints/checkpoints/CP-36_document-extraction-api.md) | Document extraction API | 🟡 | /api/extract (Gemini only, hardcoded model, no schema validation) |
@@ -144,7 +144,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-89](spec/max-checkpoints/checkpoints/CP-89_user-documentation-and-handover.md) | User documentation and handover | 🟡 | README/DEPLOY/AGENTS/HANDOFF exist; no end-user guide |
 | [CP-90](spec/max-checkpoints/checkpoints/CP-90_final-approval-git-and-deployment-gate.md) | Final approval, Git and deployment gate | ⬜ | Gate not executed |
 
-**Tally:** ✅ 13 · 🟡 56 · ⬜ 22 (total 91).
+**Tally:** ✅ 15 · 🟡 56 · ⬜ 20 (total 91).
 
 ## Earlier package: functional requirements (docs/spec/production-docs)
 | FR | Requirement | Status |

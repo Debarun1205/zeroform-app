@@ -25,7 +25,7 @@ table.g{border-collapse:collapse;width:100%;table-layout:fixed}.g th,.g td{borde
 <span id="tabs"></span>
 <input id="cmd" placeholder="Type or speak a command…  e.g. Build a 20-credit timetable, avoid 8 AM, keep Friday afternoon free">
 <button id="langBtn" title="Command / Voice language" onclick="cycleLang()">EN</button><button id="mic" title="Voice">🎤</button><button onclick="document.getElementById('file').click()">📄 Upload</button><button onclick="openCam()">📷 Scan</button>
-<button onclick="undo()" title="Undo (Ctrl+Z)">↶ Undo</button><button onclick="redo()" title="Redo (Ctrl+Y)">↷ Redo</button><button onclick="openExport()" title="Export options">⬇ Export</button><button id="pubb" onclick="pub()">📢 Publish</button><button onclick="load(mod)">↺ Sample</button><button type="button" id="zf-theme-btn" onclick="ZF.toggleTheme()" title="Switch to dark theme" aria-label="Switch to dark theme">☾</button><button type="button" onclick="ZF.tour(true)" title="Quick tour" aria-label="Quick tour">?</button><button onclick="setKey()" title="Gemini API key">🔑</button>
+<button onclick="undo()" title="Undo (Ctrl+Z)">↶ Undo</button><button onclick="redo()" title="Redo (Ctrl+Y)">↷ Redo</button><button id="wsb" onclick="saveWs()" title="Save workspace draft">💾 Save draft</button><button onclick="openExport()" title="Export options">⬇ Export</button><button id="pubb" onclick="pub()">📢 Publish</button><button onclick="load(mod)">↺ Sample</button><button type="button" id="zf-theme-btn" onclick="ZF.toggleTheme()" title="Switch to dark theme" aria-label="Switch to dark theme">☾</button><button type="button" onclick="ZF.tour(true)" title="Quick tour" aria-label="Quick tour">?</button><button onclick="setKey()" title="Gemini API key">🔑</button>
 <input type="file" id="file" hidden accept=".csv,.pdf,image/*"></header>
 <div id="log" role="status" aria-live="polite"></div><div id="prop" aria-label="Proposed rules"></div><div id="import-review" aria-live="polite"></div><section id="vr" aria-label="Validation report"></section><div id="chips" style="padding:0 14px"></div><main id="main"></main>
 <div id="cam"><div><video id="vid" autoplay playsinline></video><button onclick="snap()">Capture</button> <button onclick="closeCam()">Cancel</button></div></div>
@@ -336,5 +336,14 @@ window.pk=k=>k=='cbcs'&&U.r=='student'?'zf_cbcs_'+U.u:'zf_pub_'+k;
 Object.keys(N).forEach(k=>{if(!AL.includes(k))$('#t_'+k).style.display='none'});
 $('#home').href=U.r+'.html';if(U.r=='student')$('#pubb').textContent='💾 Save';if(U.r!='admin')$('button[onclick="setKey()"]').style.display='none';
 window.pub=async()=>{const lb=U.r=='student'?'':(prompt('Label for this version (optional):','')||'');try{const r=await ZF.set(pk(mod),{at:Date.now(),by:U.n,data:S[mod]},lb);log('Saved ✓ version '+r.version+' — visible in the portals.'+(r.warnings&&r.warnings.length?' ⚠ '+r.warnings.length+' warning(s): '+r.warnings[0]:''),!(r.warnings&&r.warnings.length))}catch(e){log(e.message,0)}};
-const q=new URLSearchParams(location.search).get('m'),vv=new URLSearchParams(location.search).get('v');if(vv&&q&&AL.includes(q)&&U.r!='student'){try{ZF.C['zf_pub_'+q]=await ZF.api(`/api/publications/${q}/${vv}`)}catch(e){}}go(AL.includes(q)?q:AL[0]);log('Load a file/scan, then type or speak a command. Press Publish when done.')});
+window.WS=null;
+window.saveWs=async()=>{try{
+ if(window.WS&&window.WS.module===mod){const r=await ZF.api('/api/workspaces/'+window.WS.id,{data:S[mod],lifecycle:'GENERATED'},'PUT');window.WS={...window.WS,...r};ZF.toast(`Saved "${r.title}" (v${r.version})`,'ok');log(`Saved workspace "${r.title}" (v${r.version})`)}
+ else{const t=prompt('Save as new workspace — enter a title:',`My ${N[mod]} Draft`);if(!t)return;const r=await ZF.api('/api/workspaces',{title:t,module:mod,data:S[mod],lifecycle:'DRAFT'});window.WS=r;history.replaceState(null,'',`?m=${mod}&ws=${r.id}`);ZF.toast(`Created "${r.title}"`,'ok');log(`Created workspace "${r.title}" (v${r.version})`)}}
+ catch(e){log('Save failed: '+e.message,0);ZF.toast(e.message,'bad')}};
+const qs=new URLSearchParams(location.search),q=qs.get('m'),vv=qs.get('v'),wsId=qs.get('ws');
+if(vv&&q&&AL.includes(q)&&U.r!='student'){try{ZF.C['zf_pub_'+q]=await ZF.api(`/api/publications/${q}/${vv}`)}catch(e){}}
+let startMod=AL.includes(q)?q:AL[0];
+if(wsId){try{const w=await ZF.api('/api/workspaces/'+wsId);if(AL.includes(w.module)){window.WS=w;startMod=w.module;M[w.module].sample();if(w.data&&Object.keys(w.data).length)S[w.module]={...S[w.module],...w.data}}}catch(e){}}
+go(startMod);log(window.WS?`Opened workspace "${window.WS.title}" (v${window.WS.version}) — press Save draft to update or Publish to share.`:'Load a file/scan, then type or speak a command. Press Save draft or Publish when done.')});
 </script></body></html>

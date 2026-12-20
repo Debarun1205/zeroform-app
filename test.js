@@ -144,6 +144,18 @@ const exam=(roll,row)=>({data:{seats:[{room:101,r:row,c:3,s:{roll,b:'IT'}},{room
  t('web3: duplicate event vote is deduplicated with receipt',dupVote.s==200&&dupVote.j.alreadyVoted===true&&/^0x[0-9a-f]{64}$/.test(dupVote.j.receiptHash));
  const w3s=await call('/api/web3/status',A);
  t('web3: status summarizes anchored pubs, badges & votes',w3s.s==200&&w3s.j.anchored>=1&&w3s.j.badges>=1&&w3s.j.signedVotes>=1);
+ // --- Multiple Workspaces CRUD API (CP-15, CP-33) ---
+ const wsList=await call('/api/workspaces',A);
+ t('workspaces: admin sees 4 seeded sample workspaces',wsList.s==200&&wsList.j.length>=4);
+ const wsNew=await call('/api/workspaces',A,{title:'Spring 2027 IT Exam',module:'exam',lifecycle:'DRAFT',data:{st:[]}});
+ t('workspaces: create returns v1 workspace',wsNew.s==200&&wsNew.j.title=='Spring 2027 IT Exam'&&wsNew.j.version==1);
+ const wsUp=await call('/api/workspaces/'+wsNew.j.id,A,{lifecycle:'VALIDATED',data:{st:[{roll:'IT-1',b:'IT'}]}},'PUT');
+ t('workspaces: update bumps version and lifecycle',wsUp.s==200&&wsUp.j.version==2&&wsUp.j.lifecycle=='VALIDATED');
+ t('workspaces: student cannot read admin exam workspace -> 403',(await call('/api/workspaces/'+wsNew.j.id,St)).s==403);
+ t('workspaces: student cannot create exam workspace -> 403',(await call('/api/workspaces',St,{title:'No',module:'exam'})).s==403);
+ const wsSt=await call('/api/workspaces',St,{title:'My Sem 6 CBCS',module:'cbcs'});
+ t('workspaces: student creates & deletes own CBCS workspace',wsSt.s==200&&(await call('/api/workspaces/'+wsSt.j.id,St,null,'DELETE')).s==200);
+ t('workspaces: admin deletes created workspace',(await call('/api/workspaces/'+wsNew.j.id,A,null,'DELETE')).s==200);
  srv.kill();await new Promise(r=>setTimeout(r,800));await start();
  t('data persists across restart',(await call('/api/publications/exam',A)).j.length==6);t('old token valid after restart (stateless)',(await call('/api/my',St)).s==401?false:true);
  }catch(e){console.log('ERROR',e.message);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

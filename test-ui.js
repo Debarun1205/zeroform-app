@@ -153,5 +153,6 @@ async function open(file,auth){const vc=new VirtualConsole();vc.on('jsdomError',
  aw.eval("ZF.filterRows('teacher','#users tr')");
  t('admin dashboard search bar filters user rows',aw.document.querySelectorAll('#users tr').length>1&&[...aw.document.querySelectorAll('#users tr')].slice(1).some(r=>r.style.display=='none'));
  const vfPage=await open('verify.html');t('public verify page renders cleanly',/Tamper-Evident Certificate Verifier/.test(text(vfPage,'body')));
+ t('admin renders Recent Workspaces panel with seeded rows & filters',await until(()=>/Recent Workspaces/.test(text(aw,'#recent-ws'))&&/Fall 2026 CSE CBCS/.test(text(aw,'#recent-ws'))));
  t('no uncaught script errors in any page',errs.length==0);if(errs.length)console.log(errs.slice(0,5));
  }catch(e){console.log('ERROR',e.stack);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

@@ -73,3 +73,9 @@ Built from the ZeroForm AI PDF: single-file workspace (4 modules, voice/webcam/u
 - Added API endpoints in `server.js`: public `GET /api/verify/:hash` (zero PII), admin `POST /api/publications/:mod/:v/anchor`, `POST /api/web3/nonce`, `POST /api/web3/link`, `GET /api/web3/status`, `GET /api/web3/badges`, `POST /api/web3/badges/claim`, `POST /api/web3/badges/issue`, and upgraded `POST /api/events/:id/vote` with deduplication + receipt hash.
 - Added `public/verify.html` (public certificate verifier) and wired Web3 sections into `public/admin.html` and `public/student.html`.
 - Next: deploy contracts via Remix to Base Sepolia / Polygon Amoy if live on-chain anchoring is desired; optionally add `ethers`/`viem` ecrecover for passwordless SIWE.
+## Session 8 (cont.) — Multiple Saved Workspaces (`CP-15`, `CP-33`)
+- Added additive, idempotent `workspaces` table in `src/schema.sql` + 4 sample workspaces seeded in `src/db.js` when empty (`SEED_DEMO!='false'`).
+- Added role-scoped CRUD endpoints in `server.js`: `GET /api/workspaces`, `POST /api/workspaces`, `GET /api/workspaces/:id`, `PUT /api/workspaces/:id`, `DELETE /api/workspaces/:id`.
+- Added shared `ZF.mountWorkspaces()` component in `public/auth.js` + `.ws-*` pill styles in `public/portal.css` (mounted on `admin.html`, `teacher.html`, `student.html`) with filter pills, `+ New Workspace` modal, lifecycle/data-state pills, `Open`, and `Delete`.
+- Wired `?ws=<id>` loading and `Save draft` button (`saveWs()`) into `public/workspace.html`.
+- Updated `docs/CHECKPOINTS.md` (`CP-15`, `CP-33` → ✅; tally `✅ 15 · 🟡 56 · ⬜ 20`).

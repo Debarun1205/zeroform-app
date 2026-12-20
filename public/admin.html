@@ -1,6 +1,7 @@
 <!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Admin · ZeroForm AI</title><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/tokens.css"><link rel=stylesheet href=portal.css></head><body>
 <main><div class=dsearch role=search><span aria-hidden=true>🔎</span><input id=ds placeholder="Search dashboard (users, requests, activity, versions)…" oninput="ZF.filterRows(this.value,'#reqs tr,#users tr,#log tr,#hist tr')" aria-label="Search dashboard"><button type=button onclick="ds.value='';ZF.filterRows('','#reqs tr,#users tr,#log tr,#hist tr')">Clear</button></div>
 <div class=c><h3>Workspaces</h3><div class=g4 id=mods></div><p class=m>Build in a workspace, then press 📢 Publish — students and teachers see it instantly.</p></div>
+<div class=c id="recent-ws"></div>
 <div class=g4 id=stats></div>
 <div class=c><h3>Version history</h3><div class=g4 id=hist></div><p class=m>Every publish is kept forever. Open a version in the workspace, or restore it as the newest version.</p></div>
 <div class=c><h3>Lookup</h3><input id=qq placeholder="roll, e.g. IT-042"> <button onclick=find()>Find</button> <input id=rm placeholder="room" size=6> <button onclick=room()>Room list</button><p id=qr class=m></p></div>
@@ -23,7 +24,7 @@
   </div>
 </div></main>
 <script src=config.js></script><script src=auth.js></script><script>
-let me;ZF.boot(['admin'],['zf_pub_cbcs','zf_pub_teams','zf_pub_exam','zf_pub_tch']).then(m=>{me=m;ZF.nav(m);R();hist()});const $=s=>document.querySelector(s),MODS={cbcs:'CBCS Planner',teams:'Student Teams',exam:'Exam Seating',tch:'Teacher Schedule'};
+let me;ZF.boot(['admin'],['zf_pub_cbcs','zf_pub_teams','zf_pub_exam','zf_pub_tch']).then(m=>{me=m;ZF.nav(m);R();hist();ZF.mountWorkspaces('#recent-ws','admin')});const $=s=>document.querySelector(s),MODS={cbcs:'CBCS Planner',teams:'Student Teams',exam:'Exam Seating',tch:'Teacher Schedule'};
 function R(){const U=ZF.users(),L=ZF.get('zf_log')||[],Q=ZF.get('zf_req')||[],pub=Object.keys(MODS).filter(k=>ZF.get('zf_pub_'+k)).length;
 $('#mods').innerHTML=Object.keys(MODS).map(k=>{const p=ZF.get('zf_pub_'+k);return `<div class="c sub"><b>${MODS[k]}</b><p><span class="pill ${p?'ok':'muted'}">${p?'● Published '+new Date(p.at).toLocaleString():'○ Not published'}</span></p><a class="b primary" href="workspace.html?m=${k}">Open workspace</a></div>`}).join('');
 $('#stats').innerHTML=[['Users',U.length],['Published modules',pub+'/4'],['Pending requests',Q.filter(q=>q.s=='pending').length]].map(a=>`<div class="c kpi"><div class=m>${a[0]}</div><div class=big>${a[1]}</div></div>`).join('');

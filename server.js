@@ -70,6 +70,43 @@ route('POST',/^\/api\/extract$/,'any',async({au,b})=>{const key=((await q("selec
   body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:b.mime,data:b.data}},{text:String(b.prompt)+' Output only JSON.'}]}],generationConfig:{responseMimeType:'application/json'}})});
  const j=await r.json();await audit(au.username,'AI scan');return JSON.parse(j.candidates[0].content.parts[0].text)});
 
+// --- Multiple Workspaces CRUD API (CP-15, CP-33) ---
+const LIFECYCLES=['DRAFT','GENERATED','VALIDATED','NEEDS_REVIEW','PUBLISHED'];
+const canReadWs=(u,w)=>u.role=='admin'||w.owner==u.username||(u.role=='teacher'&&w.module=='teams');
+route('GET',/^\/api\/workspaces$/,'any',async({au,url})=>{
+ const mf=url.searchParams.get('module'),cond=[],p=[];
+ if(mf&&MODS.includes(mf)){p.push(mf);cond.push(`module=$${p.length}`)}
+ if(au.role=='student'){p.push(au.username);cond.push(`owner=$${p.length} and module='cbcs'`)}
+ else if(au.role=='teacher'){p.push(au.username);cond.push(`(owner=$${p.length} or module='teams')`)}
+ const where=cond.length?'where '+cond.join(' and '):'';
+ return q(`select id::text as id,owner,title,module,lifecycle,data_state as "dataState",version,${ms('created_at')} as "createdAt",${ms('updated_at')} as "updatedAt" from workspaces ${where} order by updated_at desc limit 100`,p)});
+route('POST',/^\/api\/workspaces$/,'any',async({au,b})=>{
+ const m=mod(String(b.module||'cbcs'));
+ if(!(canMod(au,m,true)||(au.role=='student'&&m=='cbcs')))throw E(403,'Not allowed for this module');
+ const title=String(b.title||'').trim().slice(0,120)||`Untitled ${m.toUpperCase()} Workspace`;
+ const life=LIFECYCLES.includes(b.lifecycle)?b.lifecycle:'DRAFT';
+ const data=(b.data&&typeof b.data=='object'&&!Array.isArray(b.data))?b.data:{};
+ const ds=b.data_state==='Sample'?'Sample':Object.keys(data).length?'Saved':'Draft';
+ const[ws]=await q(`insert into workspaces(owner,title,module,lifecycle,data_state,version,data) values($1,$2,$3,$4,$5,1,$6) returning id::text as id,owner,title,module,lifecycle,data_state as "dataState",version,${ms('updated_at')} as "updatedAt"`,[au.username,title,m,life,ds,JSON.stringify(data)]);
+ await audit(au.username,'workspace created',`${m} · ${title}`);return ws});
+route('GET',/^\/api\/workspaces\/(\d+)$/,'any',async({au,m})=>{
+ const[ws]=await q(`select id::text as id,owner,title,module,lifecycle,data_state as "dataState",version,data,${ms('created_at')} as "createdAt",${ms('updated_at')} as "updatedAt" from workspaces where id=$1`,[+m[1]]);
+ if(!ws)throw E(404,'Workspace not found');if(!canReadWs(au,ws))throw E(403,'Not allowed');return ws});
+route('PUT',/^\/api\/workspaces\/(\d+)$/,'any',async({au,m,b})=>{
+ const[cur]=await q('select * from workspaces where id=$1',[+m[1]]);
+ if(!cur)throw E(404,'Workspace not found');if(!(au.role=='admin'||cur.owner==au.username))throw E(403,'Not allowed');
+ const title=b.title?String(b.title).trim().slice(0,120):cur.title;
+ const life=LIFECYCLES.includes(b.lifecycle)?b.lifecycle:cur.lifecycle;
+ const data=(b.data&&typeof b.data=='object'&&!Array.isArray(b.data))?b.data:cur.data;
+ const ds=Object.keys(data||{}).length?'Saved':'Draft';
+ const[up]=await q(`update workspaces set title=$1,lifecycle=$2,data_state=$3,data=$4,version=version+1,updated_at=now() where id=$5 returning id::text as id,owner,title,module,lifecycle,data_state as "dataState",version,${ms('updated_at')} as "updatedAt"`,[title,life,ds,JSON.stringify(data),+m[1]]);
+ await audit(au.username,'workspace saved',`#${m[1]} v${up.version}`);return up});
+route('DELETE',/^\/api\/workspaces\/(\d+)$/,'any',async({au,m})=>{
+ const[cur]=await q('select * from workspaces where id=$1',[+m[1]]);
+ if(!cur)throw E(404,'Workspace not found');if(!(au.role=='admin'||cur.owner==au.username))throw E(403,'Not allowed');
+ await q('delete from workspaces where id=$1',[+m[1]]);
+ await audit(au.username,'workspace deleted',`#${m[1]} · ${cur.title}`);return{ok:1}});
+
 // --- Campus Companion API (attendance, feedback, notices, fees, library, events, placements) ---
 route('GET',/^\/api\/students$/,['admin','teacher'],()=>q("select username as u,name as n,roll from users where role='student' and active order by name"));
 route('GET',/^\/api\/attendance$/,'any',async({au,url})=>{

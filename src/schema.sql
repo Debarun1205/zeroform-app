@@ -121,3 +121,17 @@ create table if not exists event_votes(
  receipt_hash text not null,
  created_at timestamptz not null default now(),
  unique(event_id, username));
+
+-- Multiple saved workspaces (CP-15, CP-33) — additive & idempotent
+create table if not exists workspaces(
+ id bigserial primary key,
+ owner text not null references users(username),
+ title text not null,
+ module text not null check (module in ('cbcs','teams','exam','tch')),
+ lifecycle text not null default 'DRAFT' check (lifecycle in ('DRAFT','GENERATED','VALIDATED','NEEDS_REVIEW','PUBLISHED')),
+ data_state text not null default 'Saved',
+ version int not null default 1,
+ data jsonb not null default '{}'::jsonb,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now());
+create index if not exists ws_owner on workspaces(owner);

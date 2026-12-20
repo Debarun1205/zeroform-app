@@ -3,6 +3,7 @@
 <div class=dsearch role=search><span aria-hidden=true>🔎</span><input id=ds placeholder="Search routine, requests, attendance, feedback…" oninput="ZF.filterRows(this.value,'#rt td,#my tr,#att-tb tr,#fb-tb tr')" aria-label="Search dashboard"><button type=button onclick="ds.value='';ZF.filterRows('','#rt td,#my tr,#att-tb tr,#fb-tb tr')">Clear</button></div>
 
 <div class=c><h3>My weekly routine <button class=np onclick=print() style=float:right>🖨 Print</button></h3><div id=rt></div></div>
+<div class=c id="recent-ws"></div>
 
 <div class=g4>
   <div class=c><h3>Form project / placement teams</h3><p class=m>Upload a roster, say the rules, drag to fine-tune.</p><a class="b primary" href="workspace.html?m=teams">Open team builder</a></div>
@@ -58,5 +59,5 @@ async function postNotice(){const title=$('#nt-title').value.trim(),body=$('#nt-
  if(!title||!body)return ZF.toast('Enter notice title and message','bad');
  try{await ZF.api('/api/notices',{title,body,category});$('#nt-title').value=$('#nt-body').value='';ZF.toast('Notice published','ok')}catch(e){ZF.toast(e.message,'bad')}}
 async function send(){if(!rq.value)return;await ZF.api('/api/req',{t:rq.value});ZF.C.zf_req=await ZF.api('/api/req');rq.value='';ZF.toast('Request sent','ok');R()}
-ZF.boot(['teacher'],[]).then(async m=>{me=m;ZF.C.my=await ZF.api('/api/my');ZF.nav(m);R();loadExtras()});
+ZF.boot(['teacher'],[]).then(async m=>{me=m;ZF.C.my=await ZF.api('/api/my');ZF.nav(m);R();loadExtras();ZF.mountWorkspaces('#recent-ws','teacher')});
 </script></body></html>
