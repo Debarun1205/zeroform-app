@@ -16,3 +16,6 @@ Team split (4 people): **A** backend/auth/API · **B** workspace UI + solvers ·
 4. Student: CBCS 20-credit plan by voice, lock + drag, save, download .ics.
 ## Fallbacks
 No internet → upload `sample-data/*.csv`, type commands (💬 chips) · no mic → type · no webcam → upload photo · server crash → `node server.js` (state is in Postgres; for a fully offline fallback run locally with no DATABASE_URL (embedded DB in data/)).
+
+## Pitch material
+See `docs/USP.md` §3–5 for positioning, the 30-second pitch, objection handling and a demo order. Only claim what is built (the status column in the USP table).

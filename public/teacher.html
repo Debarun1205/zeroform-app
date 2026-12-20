@@ -1,10 +1,10 @@
-<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Teacher · ZeroForm AI</title><link rel=stylesheet href=portal.css></head><body>
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Teacher · ZeroForm AI</title><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/tokens.css"><link rel=stylesheet href=portal.css></head><body>
 <main><div class=c><h3>My weekly routine <button class=np onclick=print() style=float:right>🖨 Print</button></h3><div id=rt></div></div>
 <div class=g4><div class=c><h3>Form project / placement teams</h3><p class=m>Upload a roster, say the rules, drag to fine-tune.</p><a class=b href="workspace.html?m=teams">Open team builder</a></div>
 <div class=c><h3>Request a schedule change</h3><p><input id=rq placeholder="e.g. Move Thu 2 PM class to Fri 11 AM" style="width:100%"></p><button onclick=send()>Send to admin</button></div></div>
 <div class=c><h3>My requests</h3><table id=my></table></div></main>
 <script src=config.js></script><script src=auth.js></script><script>
 let me;ZF.boot(['teacher'],[]).then(async m=>{me=m;ZF.C.my=await ZF.api('/api/my');ZF.nav(m);R()});const $=s=>document.querySelector(s);
-function R(){const p=ZF.C.my&&ZF.C.my.lec&&ZF.C.my.lec.length?ZF.C.my:null;$('#rt').innerHTML=p?ZF.grid([10,11,12,13,14,15,16],(d,h)=>p.lec.filter(l=>l.d==d&&l.h==h).map(l=>`<b>${l.sub}</b><br><span class=m>Room ${l.room}</span>`).join('')):'<p class=m>The master timetable has not been published yet.</p>';
-const Q=(ZF.get('zf_req')||[]).filter(q=>q.by==me.n);$('#my').innerHTML=Q.length?Q.map(q=>`<tr><td>${q.t}</td><td class="${q.s=='approved'?'ok':q.s=='pending'?'':'bad'}">${q.s}</td></tr>`).join(''):'<tr><td class=m>None yet</td></tr>'}
+function R(){const p=ZF.C.my&&ZF.C.my.lec&&ZF.C.my.lec.length?ZF.C.my:null;$('#rt').innerHTML=p?ZF.grid([10,11,12,13,14,15,16],(d,h)=>p.lec.filter(l=>l.d==d&&l.h==h).map(l=>`<b>${ZF.esc(l.sub)}</b><br><span class=m>Room ${ZF.esc(l.room)}</span>`).join('')):'<p class=m>The master timetable has not been published yet.</p>';
+const Q=(ZF.get('zf_req')||[]).filter(q=>q.by==me.n);$('#my').innerHTML=Q.length?Q.map(q=>`<tr><td>${ZF.esc(q.t)}</td><td class="${q.s=='approved'?'ok':q.s=='pending'?'':'bad'}">${q.s}</td></tr>`).join(''):'<tr><td class=m>None yet</td></tr>'}
 async function send(){if(!rq.value)return;await ZF.api('/api/req',{t:rq.value});ZF.C.zf_req=await ZF.api('/api/req');rq.value='';R()}</script></body></html>

@@ -8,6 +8,14 @@ const L=async(u,p)=>(await call('/api/login','',{u,p})).j;
 const exam=(roll,row)=>({data:{seats:[{room:101,r:row,c:3,s:{roll,b:'IT'}},{room:102,r:0,c:0,s:{roll:'ECE-001',b:'ECE'}},{room:101,r:4,c:5,bk:true,s:null}]}});
 (async()=>{try{await start();
  const A=(await L('admin','admin123')).token,Te=(await L('teacher','teach123')).token,St=(await L('student','stud123')).token;
+
+ const get=async p=>{const r=await fetch(B+p);return{s:r.status,h:r.headers,t:await r.text()}};
+ const pg=await get('/');t('landing page served with title',pg.s==200&&/ZeroForm AI/.test(pg.t)&&/Scan, speak, drag/.test(pg.t));
+ t('all public pages exist',(await Promise.all(['/product','/security','/privacy','/contact','/workflows/course-planner','/workflows/student-arrangement','/workflows/exam-seating','/workflows/faculty-schedule'].map(async u=>(await get(u)).s))).every(s=>s==200));
+ t('unknown page gives branded 404',await get('/nope').then(r=>r.s==404&&/Page not found/.test(r.t)));
+ t('private pages are noindex',(await Promise.all(['/admin.html','/student.html','/teacher.html','/workspace.html','/signin.html'].map(async u=>/noindex/.test((await get(u)).t)))).every(Boolean));
+ const rb=await get('/robots.txt'),sm=await get('/sitemap.xml');t('robots.txt blocks private pages and lists sitemap',/Disallow: \/workspace.html/.test(rb.t)&&/Sitemap:/.test(rb.t));t('sitemap lists public pages only',/workflows\/exam-seating/.test(sm.t)&&!/admin/.test(sm.t));
+ t('security headers present',pg.h.get('x-content-type-options')=='nosniff'&&pg.h.get('x-frame-options')=='DENY'&&!!pg.h.get('referrer-policy'));
  t('health ok',(await call('/api/health','')).j.ok);t('wrong password rejected',(await call('/api/login','',{u:'admin',p:'no'})).s==401);
  t('unauthenticated rejected',(await call('/api/my','')).s==401);t('tampered token rejected',(await call('/api/my',St.slice(0,-3)+'abc')).s==401);
  t('admin publishes exam v1',(await call('/api/publish/exam',A,{...exam('IT-042',2),label:'first draft'})).j.version==1);
@@ -40,6 +48,12 @@ const exam=(roll,row)=>({data:{seats:[{room:101,r:row,c:3,s:{roll,b:'IT'}},{room
  t('password change',(await call('/api/password',St,{old:'stud123',new:'newpass1'})).s==200&&!!(await L('student','newpass1')).token);
  t('audit log populated',(await call('/api/log',A)).j.length>8);t('stats',(await call('/api/stats',A)).j.modules.length==3);
  t('AI extract w/o key → clean 400',(await call('/api/extract',A,{mime:'image/png',data:'',prompt:'x'})).s==400);
+ t('AI parse-command unauthenticated → 401',(await call('/api/ai/parse-command','',{module:'cbcs',text:'20 credits'})).s==401);
+ t('AI parse-command student forbidden on exam → 403',(await call('/api/ai/parse-command',St,{module:'exam',text:'alternate branches'})).s==403);
+ const ap=await call('/api/ai/parse-command',A,{module:'cbcs',text:'Build a 20-credit timetable, keep Friday afternoon free'});
+ t('AI parse-command falls back to regex with needsConfirmation',(ap.s==200&&ap.j.tier=='regex'&&ap.j.needsConfirmation===true&&ap.j.proposals.length==2));
+ t('AI health forbidden for student → 403',(await call('/api/ai/health',St)).s==403);
+ const ah=await call('/api/ai/health',A);t('AI health returns order & breakers without secrets',ah.s==200&&Array.isArray(ah.j.order)&&!!ah.j.breakers&&!JSON.stringify(ah.j).includes('apiKey'));
 
  t('exam: student on broken desk rejected (422)',(await call('/api/publish/exam',A,{data:{seats:[{room:101,r:0,c:0,bk:true,s:{roll:'IT-9',b:'IT'}}]}})).s==422);
  t('tch: teacher double-booking rejected',(await call('/api/publish/tch',A,{data:{lec:[{prof:'Sen',sub:'A',room:201,d:0,h:10},{prof:'Sen',sub:'B',room:202,d:0,h:10}]}})).s==422);

@@ -14,3 +14,22 @@ Built from the ZeroForm AI PDF: single-file workspace (4 modules, voice/webcam/u
 - Verified: `npm test` 53/53 (incl. restore into an EMPTY database, restart persistence, stateless tokens); `npm run test:ui` 28/28 (real pages + real server in jsdom: login, all four modules via voice-command text → solver → publish, undo, `?v=` version load, student/teacher/admin portals, history restore, lookups).
 - **Still unverified (do manually):** drag-and-drop feel, webcam capture, microphone, a real Gemini scan, a real Neon connection (only embedded PGlite was used), Render deploy, Vercel `/api` rewrite, visual layout on a phone/projector.
 - Next: deploy, then do the manual verification list above; then ROADMAP "Next".
+## Session 7 (Claude) — XSS fix, public site, design system, handoff
+- Security: all untrusted text now escaped (`ZF.esc`) and ids sanitized for inline handlers (`ZF.id`); attack tests added to `test-ui.js` (hostile names/ids in every page). Added security headers, robots.txt, sitemap.xml (dynamic), clean URLs, branded 404.
+- Visual/IA: new design system (`tokens.css`, `site.css`, `portal.css`, `workspace-theme.css`); generated multi-page public site (`scripts/build-site.js` → index, product, 4 workflow pages, security, privacy, contact, 404); new `signin.html`; private pages `noindex`; nav with Workspace link.
+- Robustness: workspace merges published data over sample defaults (fixes crash on partial publications); lock handler guarded.
+- Tests: `npm test` 60/60, `npm run test:ui` 36/36 (API + jsdom pages incl. XSS).
+- Research & planning: market research and USP backlog (`docs/USP.md`), AI layer spec with Gemini→Groq fallback (`docs/AI_LAYER_SPEC.md`), UI rehaul spec (`docs/UI_REHAUL_SPEC.md`), 91-checkpoint status table (`docs/CHECKPOINTS.md`), both spec packages copied to `docs/spec/`, master `docs/HANDOFF.md`.
+- **Not done / unverified:** AI command parsing still regex-only (top bug); Groq fallback not built; validation panel, import review, keyboard move not built; no browser/device visual QA of the new theme or public site; live Render/Neon deployment not verifiable from the authoring environment.
+- Next: Track A1 in HANDOFF §7.
+## Session 8 (Antigravity) — Track A1 (CP-35, CP-44, CP-46, CP-48)
+- Added multi-provider AI command parsing layer under `src/ai/`:
+  - `src/ai/safety.js` (size caps, prompt-injection delimiting, secret scrubbing, pseudonymize/rehydrate, context summary sanitization).
+  - `src/ai/schemas.js` (strict runtime validation for `cbcs`/`teams`/`exam`/`tch` command proposals; rejects unknown rule types and out-of-range integers; strips extra fields).
+  - `src/ai/regex.js` (shared deterministic Tier 3 regex fallback with soft/hard detection).
+  - `src/ai/gemini.js` & `src/ai/groq.js` (isolated REST adapters with env-configurable model IDs and base URLs, `listModels()` health checks).
+  - `src/ai/router.js` (`tryProviders()` with 20s timeout, 1 retry on 429/5xx, 60s circuit breaker after 3 failures, Gemini → Groq → regex → none tiers).
+- Added API endpoints in `server.js`: `POST /api/ai/parse-command` (authenticated, role-checked, rate-limited, audited) and `GET /api/ai/health` (admin-only, no key leaks). Existing `POST /api/extract` and `POST /api/key` preserved untouched.
+- Updated `public/workspace.html` & `public/workspace-theme.css`: added `#proposals` confirmation chips panel (tier badge, hard/soft toggle, remove `✕`, Apply & run, Dismiss) and cycling `#langBtn` (`EN`/`বাংলা`/`हिन्दी`) with zero dropdowns. All proposal text escaped with `ZF.esc`.
+- Tests: `test.js` **65/65**, `test-ai.js` **21/21** (mock HTTP provider server), `test-ui.js` **41/41**.
+- Next: Track A2 (validation report panel, CP-63) or A3 (import review screen, CP-50).

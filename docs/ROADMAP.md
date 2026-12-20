@@ -1,3 +1,6 @@
+# Roadmap
+The authoritative plan is now **`docs/HANDOFF.md` §7**, the **91-checkpoint table in `docs/CHECKPOINTS.md`**, and the **USP feature backlog in `docs/USP.md`**. The older list below is kept for history.
+
 # Roadmap (tick items as they land)
 ## Next (highest value first)
 - [x] (Session 6) Server-side validation of published data (`src/publish.js check()`); backup/restore; keep-alive workflow; jsdom UI tests.

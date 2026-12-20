@@ -16,11 +16,19 @@ async function open(file,auth){const vc=new VirtualConsole();vc.on('jsdomError',
  for(let i=0;i<60;i++){try{if((await fetch(B+'/api/health')).ok)break}catch{}await sleep(500)}
  const L=(u,p)=>api('/api/login','',{u,p}),A=await L('admin','admin123'),Te=await L('teacher','teach123'),St=await L('student','stud123');
  // login page
- let w=await open('index.html');await w.go2('student','stud123');t('login page signs in',await until(()=>w.sessionStorage.zf_t));
- w=await open('index.html');await w.go2('admin','wrong');t('login page shows error on bad password',await until(()=>/Wrong/.test(text(w,'#er'))));
+ let w=await open('signin.html');await w.go2('student','stud123');t('login page signs in',await until(()=>w.sessionStorage.zf_t));
+ w=await open('signin.html');await w.go2('admin','wrong');t('login page shows error on bad password',await until(()=>/Wrong/.test(text(w,'#er'))));
  // admin workspace: all four modules end-to-end (voice command -> solver -> publish)
  w=await open('workspace.html?m=cbcs',A);const ev=c=>w.eval(c);
  t('workspace boots',await until(()=>ev('S.cbcs&&S.cbcs.c.length')));
+ w.cycleLang();t('language pill cycles EN → বাংলা',text(w,'#langBtn')=='বাংলা');w.cycleLang();w.cycleLang();
+ await w.interpret('Build a 20-credit timetable, avoid 8 AM labs, keep Friday afternoon free');
+ t('AI interpret renders confirmation chips + tier badge',await until(()=>/built-in/.test(text(w,'#proposals'))&&w.document.querySelectorAll('#proposals .pchip').length==3));
+ w.toggleHard(0);t('confirmation chip hard/soft toggle works',text(w,'#proposals .pchip .ht')=='SOFT');
+ w.dismissProposals();t('dismiss clears chips without changing state',w.document.getElementById('proposals').style.display=='none'&&ev("S.cbcs.c.filter(c=>c.d!=null).length")==0);
+ await w.interpret('Build a 20-credit timetable, avoid 8 AM labs, keep Friday afternoon free');
+ w.applyProposals();t('applyProposals runs solver from confirmed chips',ev("S.cbcs.c.filter(c=>c.d!=null).reduce((a,c)=>a+c.cr,0)")==20);
+ w.undo();
  w.run('Build a 20-credit timetable, avoid 8 AM labs, keep Friday afternoon free');
  const cr=()=>ev("S.cbcs.c.filter(c=>c.d!=null).reduce((a,c)=>a+c.cr,0)");t('CBCS: command builds a 20-credit clash-free plan',cr()==20&&!ev("S.cbcs.c.some(c=>c.d==4&&c.h>=13)"));
  w.undo();t('undo reverts the command',cr()==0);w.run('Build a 20-credit timetable');
@@ -47,5 +55,24 @@ async function open(file,auth){const vc=new VirtualConsole();vc.on('jsdomError',
  await w.rest('exam',1);t('restore from UI creates a new version',await until(()=>/v2/.test(text(w,'#hist'))));
  w.document.getElementById('qq').value='IT-042';await w.find();t('admin roll lookup works',await until(()=>/Room/.test(text(w,'#qr'))));
  w.document.getElementById('rm').value='101';await w.room();t('admin room list works',await until(()=>/IT-|ECE-/.test(text(w,'#qr'))));
+
+ // --- XSS: hostile data must render as inert text on every page ---
+ const evil='<img src=x onerror="window.__xss=1">',evilId="c0');window.__xss=1;//";
+ await api('/api/publish/teams',A.token,{label:evil,data:{size:4,minF:0,st:[{id:evilId,roll:14,name:evil,g:'M',skill:evil,t:0},{id:'s1',roll:3,name:'ok',g:'M',skill:'Web',t:0}]}});
+ await api('/api/publish/exam',A.token,{data:{seats:[{room:101,r:0,c:0,s:{roll:evil,b:'x" onmouseover="window.__xss=1'}},{room:101,r:2,c:3,s:{roll:'IT-042',b:'IT'}}]}});
+ await api('/api/publish/tch',A.token,{data:{lec:[{prof:'Sen',sub:evil,room:201,d:1,h:11},{prof:evil,sub:'X',room:202,d:2,h:10}]}});
+ await api('/api/publish/cbcs',A.token,{data:{c:[{id:evilId,name:evil,cr:4,type:'core',d:0,h:9,lock:false}],R:{target:20,avoid:null,free:[]}}});
+ await api('/api/plan',St.token,{data:{c:[{id:'c0',name:evil,cr:4,type:'core',d:0,h:9,lock:false}]}},'PUT');
+ await api('/api/req',Te.token,{t:evil});await api('/api/users',A.token,{u:'evil1',p:'pw123',n:evil,r:'student',id:evil});
+ const lit=sel=>w=>/<img/.test(w.document.querySelector(sel).textContent);
+ const safe=async(name,file,auth,ready)=>{const w=await open(file,auth);const ok=await until(()=>ready(w),10000);
+  w.document.querySelectorAll('.card,.seat').forEach(c=>['dragstart','click'].forEach(ev=>c.dispatchEvent(new w.Event(ev,{bubbles:true}))));await sleep(700);
+  t('XSS-safe: '+name+' (hostile text shown literally, nothing executed)',ok&&!w.__xss&&!w.document.querySelector('img[src="x"]'))};
+ await safe('admin page','admin.html',A,w=>lit('#users')(w)&&lit('#reqs')(w)&&lit('#hist')(w)&&lit('#log')(w));
+ await safe('teacher page','teacher.html',Te,w=>lit('#my')(w)&&lit('#rt')(w));
+ await safe('student page','student.html',St,w=>lit('#team')(w)&&lit('#tt')(w));
+ await safe('workspace: teams','workspace.html?m=teams',A,lit('#main'));await safe('workspace: exam','workspace.html?m=exam',A,lit('#main'));
+ await safe('workspace: timetable','workspace.html?m=tch',A,lit('#main'));await safe('workspace: CBCS (admin)','workspace.html?m=cbcs',A,lit('#main'));
+ await safe('workspace: CBCS (student)','workspace.html',St,lit('#main'));
  t('no uncaught script errors in any page',errs.length==0);if(errs.length)console.log(errs.slice(0,5));
  }catch(e){console.log('ERROR',e.stack);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

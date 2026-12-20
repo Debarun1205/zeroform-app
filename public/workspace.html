@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZeroForm AI</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Workspace · ZeroForm AI</title><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/tokens.css">
 <style>
 :root{--bg:#0f1220;--p:#181c2f;--t:#e8eaf6;--m:#8a90b0;--a:#7c8cff;--ok:#3ddc97;--bad:#ff5d6c}
 *{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--t)}
@@ -19,14 +19,14 @@ table.g{border-collapse:collapse;width:100%;table-layout:fixed}.g th,.g td{borde
 .IT{background:#2f4ea8}.ECE{background:#8a4fa8}.seat.e{background:#1d2240}.seat.bk{background:#444;text-decoration:line-through}.seat.cf{border-color:var(--bad)}
 #cam{position:fixed;inset:0;background:#000c;display:none;place-items:center;z-index:9}#cam>div{background:var(--p);padding:14px;border-radius:12px}video{width:480px;max-width:90vw;border-radius:8px;display:block;margin-bottom:8px}
 @media print{header,#log,.tray{display:none}body{background:#fff;color:#000}.pod,.room{background:#fff;border-color:#999}}
-</style></head><body>
+</style><link rel="stylesheet" href="/workspace-theme.css"></head><body>
 <header><h1><a id="home" href="index.html" style="color:inherit;text-decoration:none">← Zero<b>Form</b> AI</a></h1>
 <span id="tabs"></span>
 <input id="cmd" placeholder="Type or speak a command…  e.g. Build a 20-credit timetable, avoid 8 AM, keep Friday afternoon free">
-<button id="mic" title="Voice">🎤</button><button onclick="document.getElementById('file').click()">📄 Upload</button><button onclick="openCam()">📷 Scan</button>
+<button id="langBtn" title="Command / Voice language" onclick="cycleLang()">EN</button><button id="mic" title="Voice">🎤</button><button onclick="document.getElementById('file').click()">📄 Upload</button><button onclick="openCam()">📷 Scan</button>
 <button onclick="undo()">↶ Undo</button><button onclick="exp()">⬇ Export</button><button id="pubb" onclick="pub()">📢 Publish</button><button onclick="load(mod)">↺ Sample</button><button onclick="setKey()">🔑</button>
 <input type="file" id="file" hidden accept=".csv,.pdf,image/*"></header>
-<div id="log"></div><div id="chips" style="padding:0 14px"></div><main id="main"></main>
+<div id="log"></div><div id="proposals" aria-live="polite"></div><div id="chips" style="padding:0 14px"></div><main id="main"></main>
 <div id="cam"><div><video id="vid" autoplay playsinline></video><button onclick="snap()">Capture</button> <button onclick="closeCam()">Cancel</button></div></div>
 <script src=config.js></script><script src=auth.js></script>
 <script>
@@ -38,7 +38,7 @@ const hr=(n,ap)=>{n=+n;if(ap=='pm'&&n<12)n+=12;if(ap=='am'&&n==12)n=0;return n};
 const dl=(name,txt)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt]));a.download=name;a.click()};
 const grid=(rows,cols,lab,cell)=>`<table class=g><tr><th></th>${cols.map(c=>`<th>${c}</th>`).join('')}</tr>${rows.map(r=>`<tr><th>${lab(r)}</th>${cols.map((_,i)=>`<td ondragover="event.preventDefault()" ondrop="drop(${i},${r})">${cell(i,r)}</td>`).join('')}</tr>`).join('')}</table>`;
 const tray=h=>`<div class=tray ondragover="event.preventDefault()" ondrop="drop(-1,-1)">${h||'<span style="color:var(--m)">Nothing unplaced</span>'}</div>`;
-const dnd=id=>`draggable=true ondragstart="dg='${id}'"`;
+const dnd=id=>`draggable=true ondragstart="dg='${ZF.id(id)}'"`;
 
 /* ============ 1. CBCS ============ */
 const HC=[8,9,10,11,12,13,14,15,16];
@@ -62,14 +62,14 @@ const CB={
  drop(d,h){const c=S.cbcs.c.find(x=>x.id==dg);if(!c||c.lock)return log('Locked card — click to unlock first',0);
   if(d<0){c.d=c.h=null;return}const hh=HC[h];if(!CB.ok(c,d,hh))return log('Clash — slot occupied or violates a rule',0);c.d=d;c.h=hh;log('Placed '+c.name)},
  render(){const s=S.cbcs,tot=s.c.filter(c=>c.d!=null).reduce((a,c)=>a+c.cr,0);
-  const cd=c=>`<div class="card ${c.lock?'lock':''}" ${dnd(c.id)} onclick="lk('${c.id}')">${c.name}<small>${c.cr} cr · ${c.type}${c.lock?' 🔒':''}</small></div>`;
+  const cd=c=>`<div class="card ${c.lock?'lock':''}" ${dnd(c.id)} onclick="lk('${ZF.id(c.id)}')">${ZF.esc(c.name)}<small>${ZF.esc(c.cr)} cr · ${ZF.esc(c.type)}${c.lock?' 🔒':''}</small></div>`;
   return `<h3>CBCS Planner — <span class="${tot>=s.R.target?'okc':'bad'}">${tot}/${s.R.target} credits</span></h3>${tray(s.c.filter(c=>c.d==null).map(cd).join(''))}`+
   grid(HC.map((_,i)=>i),D,i=>HC[i]+':00',(d,i)=>{const c=s.c.find(c=>c.d==d&&c.h==HC[i]);return c?cd(c):s.R.free.some(f=>f.d==d&&(f.p=='all'||(f.p=='am'?HC[i]<12:HC[i]>=12)))?'<small style=color:var(--m)>free</small>':''})},
  export(){const p=n=>String(n).padStart(2,'0');let o='BEGIN:VCALENDAR\nVERSION:2.0\n';const base=new Date();base.setDate(base.getDate()-((base.getDay()+6)%7)+7);
   S.cbcs.c.filter(c=>c.d!=null).forEach(c=>{const x=new Date(base);x.setDate(x.getDate()+c.d);const f=`${x.getFullYear()}${p(x.getMonth()+1)}${p(x.getDate())}`;
    o+=`BEGIN:VEVENT\nSUMMARY:${c.name}\nDTSTART:${f}T${p(c.h)}0000\nDTEND:${f}T${p(c.h+1)}0000\nRRULE:FREQ=WEEKLY;COUNT=16\nEND:VEVENT\n`});
   dl('timetable.ics',o+'END:VCALENDAR');window.print()}};
-function lk(id){const c=S.cbcs.c.find(x=>x.id==id);if(c.d!=null){c.lock=!c.lock;render()}}
+function lk(id){const c=S.cbcs.c.find(x=>x.id==id);if(c&&c.d!=null){c.lock=!c.lock;render()}}
 
 /* ============ 2. TEAMS ============ */
 const TM={
@@ -86,7 +86,7 @@ const TM={
    const sc=(m.some(y=>y.skill==x.skill)?100:0)+m.length*10+(x.g=='F'&&m.some(y=>y.g=='F')?500:0);if(sc<bs){bs=sc;b=k}}x.t=b});
   return `${n} teams of ${s.size}, ≥${s.minF} female each: ${[...Array(n).keys()].filter(TM.good).length}/${n} valid.`},
  drop(k){const x=S.teams.st.find(y=>y.id==dg);if(!x)return;x.t=k<0?null:k;log(k<0?'Unassigned':`Moved Roll #${x.roll} → Team ${k+1}: `+(TM.good(k)?'✓ rules hold':'✗ rule broken'),k<0||TM.good(k))},
- render(){const s=S.teams,n=Math.ceil(s.st.length/s.size);const cd=x=>`<div class="card ${x.g=='F'?'f':'m'}" ${dnd(x.id)}>#${x.roll} ${x.name}<small>${x.skill}</small></div>`;
+ render(){const s=S.teams,n=Math.ceil(s.st.length/s.size);const cd=x=>`<div class="card ${x.g=='F'?'f':'m'}" ${dnd(x.id)}>#${ZF.esc(x.roll)} ${ZF.esc(x.name)}<small>${ZF.esc(x.skill)}</small></div>`;
   return `<h3>Student Arrangement</h3>${tray(s.st.filter(x=>x.t==null).map(cd).join(''))}<div class=pods>${[...Array(n).keys()].map(k=>{const v=TM.valid(k),g=TM.good(k);
   return `<div class=pod ondragover="event.preventDefault()" ondrop="drop(${k})"><h4>Team ${k+1}<span class="${g?'okc':'bad'}">${g?'✓':'✗'} ${v.n}/${s.size} · ${v.f}F · ${v.sk} skills</span></h4><div style="display:flex;flex-wrap:wrap;gap:5px">${s.st.filter(x=>x.t==k).map(cd).join('')}</div></div>`}).join('')}</div>`},
  export(){window.print()}};
@@ -109,7 +109,7 @@ const EX={
  bad(i){const S_=S.exam.seats,x=S_[i];return x.s&&[-1,1].some(d=>{const y=S_[i+d];return y&&y.room==x.room&&y.r==x.r&&y.s&&y.s.b==x.s.b})},
  drop(i){const a=S.exam.seats[dg],b=S.exam.seats[i];if(!a||!b||b.bk)return;[a.s,b.s]=[b.s,a.s];log(`Swapped. Adjacent conflicts now: ${EX.cf()}`,EX.cf()==0)},
  render(){const s=S.exam;return `<h3>Exam Seating — click a desk to mark it broken, drag to swap</h3><div class=rooms>${RM.map(r=>`<div class=room><b>Room ${r}</b> ${r<103?'(ground floor)':''}<div class=seats>${s.seats.map((x,i)=>x.room!=r?'':
-   `<div class="seat ${x.bk?'bk':x.s?x.s.b:'e'} ${EX.bad(i)?'cf':''}" ${x.s?dnd(i):''} ondragover="event.preventDefault()" ondrop="drop(${i})" onclick="brk(${i})">${x.s?x.s.roll:x.bk?'✕':''}</div>`).join('')}</div></div>`).join('')}</div>`},
+   `<div class="seat ${x.bk?'bk':x.s?ZF.id(x.s.b):'e'} ${EX.bad(i)?'cf':''}" ${x.s?dnd(i):''} ondragover="event.preventDefault()" ondrop="drop(${i})" onclick="brk(${i})">${x.s?ZF.esc(x.s.roll):x.bk?'✕':''}</div>`).join('')}</div></div>`).join('')}</div>`},
  export(){window.print()}};
 function brk(i){snap0();const x=S.exam.seats[i];x.bk=!x.bk;if(x.bk)x.s=null;log(EX.auto())}
 
@@ -138,7 +138,7 @@ const TC={
   const u=s.lec.filter(l=>l.d==null).length;return `Master timetable: ${s.lec.length-u}/${s.lec.length} lectures placed, zero teacher/room double-bookings.${u?` ${u} unplaced.`:''}`},
  drop(d,h){const l=S.tch.lec.find(x=>x.id==dg);if(!l)return;if(d<0){l.d=l.h=null;return}const e=TC.try(l,d,HT[h]);
   if(e){log('Blocked: '+e,0);return}l.d=d;l.h=HT[h];log(`Moved ${l.prof}'s ${l.sub} to ${D[d]} ${l.h}:00 (Room ${l.room}) — no clashes`)},
- render(){const s=S.tch,cd=l=>`<div class=card ${dnd(l.id)}>Prof. ${l.prof}<small>${l.sub} · ${l.room}</small></div>`;
+ render(){const s=S.tch,cd=l=>`<div class=card ${dnd(l.id)}>Prof. ${ZF.esc(l.prof)}<small>${ZF.esc(l.sub)} · ${ZF.esc(l.room)}</small></div>`;
   return `<h3>Teacher Schedule (${s.R.from}:00–${s.R.to}:00, max ${s.R.maxC} consecutive)</h3>${tray(s.lec.filter(l=>l.d==null).map(cd).join(''))}`+
   grid(HT.map((_,i)=>i),D,i=>HT[i]+':00',(d,i)=>s.lec.filter(l=>l.d==d&&l.h==HT[i]).map(cd).join(''))},
  export(){dl('master-timetable.csv','prof,subject,room,day,hour\n'+S.tch.lec.filter(l=>l.d!=null).map(l=>[l.prof,l.sub,l.room,D[l.d],l.h].join(',')).join('\n'));}};
@@ -146,7 +146,7 @@ const TC={
 /* ============ shell ============ */
 const M={cbcs:CB,teams:TM,exam:EX,tch:TC},N={cbcs:'1 · CBCS',teams:'2 · Teams',exam:'3 · Exam Seating',tch:'4 · Teacher Schedule'};
 $('#tabs').innerHTML=Object.keys(N).map(k=>`<button id="t_${k}" onclick="go('${k}')">${N[k]}</button>`).join('');
-function go(k){mod=k;if(!S[k]){M[k].sample();const p=ZF.get(pk(k));if(p)S[k]=p.data}Object.keys(N).forEach(x=>$('#t_'+x).classList.toggle('on',x==k));render();chips()}
+function go(k){mod=k;if(!S[k]){M[k].sample();const p=ZF.get(pk(k));if(p)S[k]={...S[k],...p.data}}pending=null;renderProposals();Object.keys(N).forEach(x=>$('#t_'+x).classList.toggle('on',x==k));render();chips()}
 function load(k){M[k].sample();render();log('Sample data loaded')}
 function render(){$('#main').innerHTML=M[mod].render()}
 function drop(a,b){snap0();M[mod].drop(a,b);render();dg=null}
@@ -154,21 +154,60 @@ const H=[];function snap0(){H.push([mod,JSON.stringify(S[mod])]);if(H.length>40)
 function undo(){const h=H.pop();if(!h)return log('Nothing to undo',0);mod=h[0];S[mod]=JSON.parse(h[1]);go(mod);log('Undone ↶')}
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key=='z'&&e.target.tagName!='INPUT'){e.preventDefault();undo()}});
 const CH={cbcs:['Build a 20-credit timetable, avoid 8 AM labs, keep Friday afternoon free','Build an 18 credit timetable and keep Monday free'],teams:['Arrange all students into teams of 4 with at least one female member','Make teams of 5 with at least two female members'],exam:['Seat IT and ECE students in alternating columns across rooms 101 to 104 and put roll IT-042 on a ground floor front row'],tch:['Schedule all lectures between 10 AM and 5 PM, no more than two consecutive classes, and keep Prof. Sen only on Monday and Wednesday']};
-function chips(){$('#chips').innerHTML=CH[mod].map(t=>`<button style="margin:0 6px 6px 0" data-t="${t}" onclick="$('#cmd').value=this.dataset.t;run(this.dataset.t)">💬 ${t}</button>`).join('')}
+function chips(){$('#chips').innerHTML=CH[mod].map(t=>`<button style="margin:0 6px 6px 0" data-t="${ZF.esc(t)}" onclick="$('#cmd').value=this.dataset.t;interpret(this.dataset.t)">💬 ${ZF.esc(t)}</button>`).join('')}
+/* ---- Track A1: AI command interpretation + confirmation chips ---- */
+const LANGS=[{code:'en-IN',label:'EN'},{code:'bn-IN',label:'বাংলা'},{code:'hi-IN',label:'हिन्दी'}];let langIdx=0,pending=null;
+function cycleLang(){langIdx=(langIdx+1)%LANGS.length;$('#langBtn').textContent=LANGS[langIdx].label;log('Language set to '+LANGS[langIdx].label+' ('+LANGS[langIdx].code+')')}
+function ctxSummary(){const s=S[mod];if(!s)return{};
+ if(mod=='cbcs')return{count:(s.c||[]).length,target:s.R?s.R.target:20};
+ if(mod=='teams')return{count:(s.st||[]).length,size:s.size||4};
+ if(mod=='exam')return{count:(s.st||[]).length,rooms:RM,branches:[...new Set((s.st||[]).map(x=>x.b))]};
+ if(mod=='tch')return{count:(s.lec||[]).length,rooms:ROOMS,profs:[...new Set((s.lec||[]).map(x=>x.prof))]};return{}}
+function tierLabel(p,tier){if(tier=='llm')return p=='gemini'?'Interpreted by Gemini':p=='groq'?'Interpreted by Groq':'Interpreted by '+ZF.esc(p);if(tier=='regex')return'Interpreted by built-in rules';return'Could not understand'}
+function renderProposals(){const el=$('#proposals');if(!pending){el.style.display='none';el.innerHTML='';return}
+ const p=pending,lbl=tierLabel(p.provider,p.tier);el.style.display='block';
+ if(!p.proposals.length){el.innerHTML=`<div class="ph"><span class="tier none">${ZF.esc(lbl)}</span><span>${ZF.esc(p.message||'No rules proposed — try rephrasing.')}</span><button onclick="dismissProposals()">Dismiss</button></div>`;return}
+ el.innerHTML=`<div class="ph"><span class="tier ${ZF.id(p.tier)}">${ZF.esc(lbl)}</span><span>Review proposed rules before applying:</span></div>`+
+ `<div class="plist">${p.proposals.map((it,i)=>`<span class="pchip"><span>${ZF.esc(it.plain)}</span><button class="ht ${it.hard?'hard':'soft'}" title="Toggle hard/soft rule" onclick="toggleHard(${i})">${it.hard?'HARD':'SOFT'}</button><button class="rm" title="Remove rule" onclick="removeProposal(${i})">✕</button></span>`).join('')}</div>`+
+ `<div class="pact"><button class="apply" onclick="applyProposals()">Apply &amp; run</button><button onclick="dismissProposals()">Dismiss</button></div>`}
+function toggleHard(i){if(!pending||!pending.proposals[i])return;pending.proposals[i].hard=!pending.proposals[i].hard;renderProposals()}
+function removeProposal(i){if(!pending)return;pending.proposals.splice(i,1);if(!pending.proposals.length)pending=null;renderProposals()}
+function dismissProposals(){pending=null;renderProposals()}
+function applyOneRule(it){const r=it.rule,p=r.params||{};
+ if(mod=='cbcs'){const s=S.cbcs;if(r.type=='target_credits')s.R.target=+p.value||s.R.target;
+  else if(r.type=='avoid_hour')s.R.avoid=+p.hour;
+  else if(r.type=='free')s.R.free.push({d:+p.day,p:p.part||'all'});
+  else if(r.type=='lock'){const c=s.c.find(x=>x.name.toLowerCase().includes(String(p.course||'').toLowerCase()));if(c)c.lock=true}}
+ else if(mod=='teams'){const s=S.teams;if(r.type=='team_size')s.size=+p.value||s.size;
+  else if(r.type=='min_attr'&&/fem|girl|wom/i.test(p.attr||''))s.minF=+p.count}
+ else if(mod=='exam'){const s=S.exam;if(r.type=='pin')s.pin=String(p.roll||'').toUpperCase();
+  else if(r.type=='block_seat'){const seat=s.seats.find(x=>x.room==+p.room&&x.r==+p.row&&x.c==+p.col);if(seat){seat.bk=true;seat.s=null}}}
+ else if(mod=='tch'){const s=S.tch;if(r.type=='window'){s.R.from=+p.from;s.R.to=+p.to}
+  else if(r.type=='max_consecutive')s.R.maxC=+p.value||s.R.maxC;
+  else if(r.type=='only_days'&&p.prof&&Array.isArray(p.days))s.R.only[p.prof]=p.days.map(Number)}}
+function applyProposals(){if(!pending||!pending.proposals.length)return;snap0();const count=pending.proposals.length;
+ pending.proposals.forEach(applyOneRule);const prov=pending.provider;pending=null;renderProposals();log(M[mod].auto()+` (${count} rule(s) via ${prov})`);render()}
+async function interpret(txt){const raw=String(txt||'').trim();if(!raw)return;log('Interpreting command…');
+ try{const res=await ZF.api('/api/ai/parse-command',{module:mod,text:raw,lang:LANGS[langIdx].code,context:ctxSummary()});
+  pending={...res,proposals:(res.proposals||[]).slice()};renderProposals();
+  log(pending.proposals.length?`${pending.proposals.length} rule(s) proposed (${res.provider}) — confirm to apply.`:(res.message||'Could not understand — try an example chip.'),pending.proposals.length>0)}
+ catch(e){const t=raw.toLowerCase();snap0();const ok=M[mod].parse(t);
+  if(ok){log(M[mod].auto()+' (offline fallback)');render()}
+  else{H.pop();log('Command error: '+e.message,0)}}}
 function docOut(){if(mod=='cbcs')return CB.export();
  const css='<style>body{font:13px system-ui;margin:24px}h1{font-size:18px}table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #888;padding:4px 6px;text-align:left;vertical-align:top}.pb{page-break-after:always}.s{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.s div{border:1px solid #888;padding:10px 2px;text-align:center;font-size:12px}</style>';
  const T=(hs,f)=>`<table><tr><th></th>${D.map(d=>`<th>${d}</th>`).join('')}</tr>${hs.map(x=>`<tr><th>${x}:00</th>${D.map((_,d)=>`<td>${f(d,x)}</td>`).join('')}</tr>`).join('')}</table>`;let h='';
  if(mod=='exam')RM.forEach(r=>{const ss=S.exam.seats.filter(x=>x.room==r);
-  h+=`<div class=pb><h1>Room ${r} — Seating Chart ${r<103?'(ground floor)':''}</h1><div class=s>${ss.map(x=>`<div>${x.bk?'✕ unavailable':x.s?x.s.roll:'—'}</div>`).join('')}</div></div>`;
-  h+=`<div class=pb><h1>Room ${r} — Invigilator Attendance</h1><table><tr><th>#</th><th>Roll</th><th>Seat</th><th>Signature</th></tr>${ss.filter(x=>x.s).map((x,i)=>`<tr><td>${i+1}</td><td>${x.s.roll}</td><td>R${x.r+1}-S${x.c+1}</td><td></td></tr>`).join('')}</table><p>Invigilator: ____________________</p></div>`});
- if(mod=='teams'){const s=S.teams;h='<h1>Team Roster</h1>'+[...Array(Math.ceil(s.st.length/s.size)).keys()].map(k=>`<h3>Team ${k+1}</h3><table><tr><th>Roll</th><th>Name</th><th>Gender</th><th>Skill</th></tr>${s.st.filter(x=>x.t==k).map(x=>`<tr><td>${x.roll}</td><td>${x.name}</td><td>${x.g}</td><td>${x.skill}</td></tr>`).join('')}</table>`).join('')}
- if(mod=='tch'){const L=S.tch.lec;h=`<div class=pb><h1>Master Department Timetable</h1>${T(HT,(d,x)=>L.filter(l=>l.d==d&&l.h==x).map(l=>`${l.prof} · ${l.sub} · ${l.room}`).join('<br>'))}</div>`+[...new Set(L.map(l=>l.prof))].map(p=>`<div class=pb><h1>Prof. ${p} — Weekly Routine</h1>${T(HT,(d,x)=>L.filter(l=>l.prof==p&&l.d==d&&l.h==x).map(l=>`${l.sub}<br>Room ${l.room}`).join(''))}</div>`).join('');TC.export()}
+  h+=`<div class=pb><h1>Room ${r} — Seating Chart ${r<103?'(ground floor)':''}</h1><div class=s>${ss.map(x=>`<div>${x.bk?'✕ unavailable':x.s?ZF.esc(x.s.roll):'—'}</div>`).join('')}</div></div>`;
+  h+=`<div class=pb><h1>Room ${r} — Invigilator Attendance</h1><table><tr><th>#</th><th>Roll</th><th>Seat</th><th>Signature</th></tr>${ss.filter(x=>x.s).map((x,i)=>`<tr><td>${i+1}</td><td>${ZF.esc(x.s.roll)}</td><td>R${x.r+1}-S${x.c+1}</td><td></td></tr>`).join('')}</table><p>Invigilator: ____________________</p></div>`});
+ if(mod=='teams'){const s=S.teams;h='<h1>Team Roster</h1>'+[...Array(Math.ceil(s.st.length/s.size)).keys()].map(k=>`<h3>Team ${k+1}</h3><table><tr><th>Roll</th><th>Name</th><th>Gender</th><th>Skill</th></tr>${s.st.filter(x=>x.t==k).map(x=>`<tr><td>${ZF.esc(x.roll)}</td><td>${ZF.esc(x.name)}</td><td>${ZF.esc(x.g)}</td><td>${ZF.esc(x.skill)}</td></tr>`).join('')}</table>`).join('')}
+ if(mod=='tch'){const L=S.tch.lec;h=`<div class=pb><h1>Master Department Timetable</h1>${T(HT,(d,x)=>L.filter(l=>l.d==d&&l.h==x).map(l=>`${ZF.esc(l.prof)} · ${ZF.esc(l.sub)} · ${ZF.esc(l.room)}`).join('<br>'))}</div>`+[...new Set(L.map(l=>l.prof))].map(p=>`<div class=pb><h1>Prof. ${ZF.esc(p)} — Weekly Routine</h1>${T(HT,(d,x)=>L.filter(l=>l.prof==p&&l.d==d&&l.h==x).map(l=>`${ZF.esc(l.sub)}<br>Room ${ZF.esc(l.room)}`).join(''))}</div>`).join('');TC.export()}
  const w=open('','_blank');if(!w)return log('Allow pop-ups to export',0);w.document.write('<html><head><title>ZeroForm export</title>'+css+'</head><body>'+h+'</body></html>');w.document.close();setTimeout(()=>w.print(),400)}
 function exp(){docOut()}
 function run(txt){snap0();const t=txt.toLowerCase();if(!M[mod].parse(t)&&!/arrange|build|schedule|seat|make|assign|form/.test(t))return log('Could not understand — try rephrasing',0);log(M[mod].auto());render()}
-$('#cmd').addEventListener('keydown',e=>{if(e.key=='Enter'){run(e.target.value)}});
+$('#cmd').addEventListener('keydown',e=>{if(e.key=='Enter'){interpret(e.target.value)}});
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-$('#mic').onclick=()=>{if(!SR)return log('Voice needs Chrome/Edge — use the text box',0);const r=new SR();r.lang='en-IN';r.onresult=e=>{const t=e.results[0][0].transcript;$('#cmd').value=t;run(t)};r.onerror=e=>log('Mic error: '+e.error,0);r.start();log('Listening…')};
+$('#mic').onclick=()=>{if(!SR)return log('Voice needs Chrome/Edge — use the text box',0);const r=new SR();r.lang=LANGS[langIdx].code;r.onresult=e=>{const t=e.results[0][0].transcript;$('#cmd').value=t;interpret(t)};r.onerror=e=>log('Mic error: '+e.error,0);r.start();log('Listening ('+LANGS[langIdx].label+')…')};
 
 /* ---- vision (Gemini) + CSV ---- */
 function setKey(){const k=prompt('Gemini API key (stored on the server, admin only):');if(k)ZF.api('/api/key',{key:k}).then(()=>log('Key saved on server'),e=>log(e.message,0))}

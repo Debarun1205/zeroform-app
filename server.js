@@ -9,6 +9,10 @@ const canMod=(u,m,w)=>u.role=='admin'||(u.role=='teacher'&&(m=='teams'||(!w&&m==
 const shape={cbcs:'c',teams:'st',exam:'seats',tch:'lec'};
 const lat=m=>`(select id from publications where module='${m}' order by version desc limit 1)`;
 const{summarize,derive,check}=require('./src/publish'),backup=require('./src/backup');
+const aiRouter=require('./src/ai/router'),aiGemini=require('./src/ai/gemini'),aiGroq=require('./src/ai/groq'),{cleanText}=require('./src/ai/safety');
+const aiTries=new Map();
+const checkAiLimit=(key,max=25)=>{const now=Date.now(),rec=(aiTries.get(key)||[]).filter(x=>now-x<6e4);if(rec.length>=max)throw E(429,'Too many AI requests, wait a minute');aiTries.set(key,[...rec,now])};
+const getGeminiKey=async()=>((await q("select value from settings where key='gemini_key'"))[0]||{}).value||process.env.GEMINI_API_KEY||'';
 async function savePub(by,m,d,label){if(!d||!Array.isArray(d[shape[m]]))throw E(400,'Invalid data for '+m);
  const v0=check(m,d);if(v0.errors.length)throw E(422,'Rejected — '+v0.errors.slice(0,5).join('; ')+(v0.errors.length>5?` (+${v0.errors.length-5} more)`:''));
  return tx(async run=>{const[{v}]=await run('select coalesce(max(version),0)+1 as v from publications where module=$1',[m]);
@@ -61,9 +65,20 @@ route('GET',/^\/api\/stats$/,['admin'],async()=>({users:(await q('select count(*
 // --- backup / restore (disaster recovery on free tiers) ---
 route('GET',/^\/api\/backup$/,['admin'],async({au})=>{await audit(au.username,'backup download');return backup.exportAll()});
 route('POST',/^\/api\/restore$/,['admin'],async({au,b})=>{if(b.app!='zeroform-ai')throw E(400,'Not a ZeroForm backup');const r=await backup.importAll(b);await audit(au.username,'restore',JSON.stringify(r));return r});
+// --- AI layer: command parsing + provider health ---
+route('GET',/^\/api\/ai\/health$/,['admin'],async()=>{const keys={gemini:await getGeminiKey(),groq:process.env.GROQ_API_KEY||''};
+ const[gm,gq]=await Promise.all([aiGemini.listModels({apiKey:keys.gemini}),aiGroq.listModels({apiKey:keys.groq})]);
+ return{order:aiRouter.getOrder(),breakers:aiRouter.getBreakerStatus(),providers:{gemini:gm,groq:gq}}});
+route('POST',/^\/api\/ai\/parse-command$/,'any',async({au,b,ip})=>{checkAiLimit('u:'+au.username,Number(process.env.AI_RATE_LIMIT)||25);checkAiLimit('ip:'+ip,Number(process.env.AI_IP_RATE_LIMIT)||40);
+ const m=mod(String(b.module||''));if(!(canMod(au,m,false)||(au.role=='student'&&m=='cbcs')))throw E(403,'Not allowed');
+ const text=cleanText(b.text,1200);if(!text)throw E(400,'Empty command');
+ const lang=['en','bn','hi','en-IN','bn-IN','hi-IN'].includes(b.lang)?b.lang:'en';
+ const keys={gemini:await getGeminiKey(),groq:process.env.GROQ_API_KEY||''};
+ const out=await aiRouter.parseCommand({mod:m,text,lang,context:b.context,keys});
+ await audit(au.username,'AI parse',`${m} · ${out.provider} · ${out.proposals.length} rule(s)`);return out});
 // --- Gemini proxy ---
 route('POST',/^\/api\/key$/,['admin'],async({b})=>{await q('insert into settings(key,value) values($1,$2) on conflict(key) do update set value=$2',['gemini_key',String(b.key||'')]);return{ok:1}});
-route('POST',/^\/api\/extract$/,'any',async({au,b})=>{const key=((await q("select value from settings where key='gemini_key'"))[0]||{}).value||process.env.GEMINI_API_KEY;
+route('POST',/^\/api\/extract$/,'any',async({au,b})=>{const key=await getGeminiKey();
  if(!key)throw E(400,'Gemini key not set — admin: press 🔑 in the workspace, or set GEMINI_API_KEY');
  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:b.mime,data:b.data}},{text:String(b.prompt)+' Output only JSON.'}]}],generationConfig:{responseMimeType:'application/json'}})});
@@ -72,11 +87,18 @@ route('POST',/^\/api\/extract$/,'any',async({au,b})=>{const key=((await q("selec
 const body=req=>new Promise(ok=>{let b=[],n=0;req.on('data',d=>{n+=d.length;if(n<30e6)b.push(d)});req.on('end',()=>{try{ok(JSON.parse(Buffer.concat(b))||{})}catch{ok({})}})});
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css'},ORIGIN=process.env.CORS_ORIGIN||'*';
 const send=(res,c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
+const PUBLIC_PAGES=['/','/product','/workflows/course-planner','/workflows/student-arrangement','/workflows/exam-seating','/workflows/faculty-schedule','/security','/privacy','/contact'];
+const base=req=>(req.headers['x-forwarded-proto']||'http')+'://'+req.headers.host;
 const server=http.createServer(async(req,res)=>{
+ res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+ res.setHeader('Permissions-Policy','camera=(self), microphone=(self)');res.setHeader('Strict-Transport-Security','max-age=15552000');
  res.setHeader('Access-Control-Allow-Origin',ORIGIN);res.setHeader('Access-Control-Allow-Headers','Content-Type,Authorization');res.setHeader('Access-Control-Allow-Methods','GET,POST,PUT,PATCH,DELETE,OPTIONS');
  if(req.method=='OPTIONS'){res.writeHead(204);return res.end()}
  const url=new URL(req.url,'http://x'),p=url.pathname;
- if(!p.startsWith('/api/')){const f=path.join(PUB,p=='/'?'index.html':p);if(!f.startsWith(PUB)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){res.writeHead(404);return res.end('Not found')}
+ if(p=='/robots.txt'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /signin.html\nDisallow: /admin.html\nDisallow: /teacher.html\nDisallow: /student.html\nDisallow: /workspace.html\nSitemap: ${base(req)}/sitemap.xml\n`)}
+ if(p=='/sitemap.xml'){res.writeHead(200,{'Content-Type':'application/xml'});return res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${PUBLIC_PAGES.map(u=>`<url><loc>${base(req)}${u}</loc></url>`).join('\n')}\n</urlset>\n`)}
+ if(!p.startsWith('/api/')){let f=path.join(PUB,p=='/'?'index.html':p);if(!path.extname(f)&&fs.existsSync(f+'.html'))f+='.html';
+  if(!f.startsWith(PUB)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){const nf=path.join(PUB,'404.html');res.writeHead(404,{'Content-Type':'text/html'});return res.end(fs.existsSync(nf)?fs.readFileSync(nf):'Not found')}
   res.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream'});return fs.createReadStream(f).pipe(res)}
  try{const rt=R.find(r=>r.m==req.method&&r.re.test(p));if(!rt)throw E(404,'Unknown endpoint');
   let au=null;if(rt.roles!='public'){const un=A.verify((req.headers.authorization||'').slice(7));au=un&&(await q('select * from users where username=$1 and active',[un]))[0];

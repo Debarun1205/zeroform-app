@@ -1,4 +1,4 @@
-# Starting a session in Google Antigravity
-Open this folder as the workspace. Suggested first prompt for the agent:
-> Read AGENTS.md, docs/ROADMAP.md and the last entry of docs/SESSION_LOG.md. Run `npm install && npm test` and confirm `npm test` (53) and `npm run test:ui` (28) pass. Then take the top unchecked item in the ROADMAP "Next" section, plan it, implement it with tests, and append a SESSION_LOG entry.
-Tips: give the agent a throwaway Neon branch/DB via `DATABASE_URL` for tests; never point tests at production data. Keep the invariants in AGENTS.md as hard constraints in every task prompt.
+# Starting a session in Google Antigravity (or any agent)
+Open this folder as the workspace. First prompt:
+> Read `docs/HANDOFF.md`, `AGENTS.md`, `docs/CHECKPOINTS.md`, `docs/AI_LAYER_SPEC.md`, `docs/UI_REHAUL_SPEC.md`, `docs/USP.md` and the last entry of `docs/SESSION_LOG.md`. Run `npm install && npm test && npm run test:ui` (expect 60 + 36 passing). Do not push to `main`, rename env vars, or change the live Neon DB destructively. Propose a file-scoped plan for Track A1 (AI command parsing: Gemini → Groq → regex fallback with confirmation chips), wait for approval, implement with mocked-provider tests, then stop and report using the checkpoint template.
+Tips: use a throwaway Neon branch/DB (or no `DATABASE_URL` → embedded DB) for tests; keep AGENTS.md invariants as hard constraints in every task.

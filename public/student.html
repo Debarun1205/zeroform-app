@@ -1,9 +1,9 @@
-<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Student · ZeroForm AI</title><link rel=stylesheet href=portal.css></head><body>
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Student · ZeroForm AI</title><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/tokens.css"><link rel=stylesheet href=portal.css></head><body>
 <main><div class=g4><div class=c><h3>🪑 My exam seat</h3><div id=seat></div></div><div class=c><h3>👥 My project team</h3><div id=team></div></div></div>
 <div class=c><h3>📅 My semester timetable</h3><div id=tt></div><p><a class=b href="workspace.html?m=cbcs">Plan / edit my CBCS registration</a></p></div></main>
 <script src=config.js></script><script src=auth.js></script><script>
 ZF.boot(['student'],['zf_cbcs_{u}']).then(async me=>{ZF.nav(me);const $=s=>document.querySelector(s),Y=await ZF.api('/api/my').catch(()=>({})),C=ZF.get('zf_cbcs_'+me.u);
-$('#seat').innerHTML=Y.seat?`<div class=big>Room ${Y.seat.room}</div><p>Row ${Y.seat.row}, Seat ${Y.seat.seat} ${Y.seat.ground?'· ground floor':''}</p><span class=m>Roll ${me.roll}</span>`:'<p class=m>Seating not published yet.</p>';
-$('#team').innerHTML=Y.team?`<div class=big>Team ${Y.team.no}</div><p>${Y.team.members.map(x=>`#${x.roll} ${x.name} <span class=m>(${x.skill})</span>`).join('<br>')}</p>`:'<p class=m>No team assigned yet.</p>';
-$('#tt').innerHTML=C?ZF.grid([8,9,10,11,12,13,14,15,16],(d,h)=>C.data.c.filter(c=>c.d==d&&c.h==h).map(c=>`<b>${c.name}</b><br><span class=m>${c.cr} cr</span>`).join('')):'<p class=m>You have not saved a timetable yet — open the planner and press Save.</p>';
+$('#seat').innerHTML=Y.seat?`<div class=big>Room ${Y.seat.room}</div><p>Row ${Y.seat.row}, Seat ${Y.seat.seat} ${Y.seat.ground?'· ground floor':''}</p><span class=m>Roll ${ZF.esc(me.roll)}</span>`:'<p class=m>Seating not published yet.</p>';
+$('#team').innerHTML=Y.team?`<div class=big>Team ${Y.team.no}</div><p>${Y.team.members.map(x=>`#${ZF.esc(x.roll)} ${ZF.esc(x.name)} <span class=m>(${ZF.esc(x.skill)})</span>`).join('<br>')}</p>`:'<p class=m>No team assigned yet.</p>';
+$('#tt').innerHTML=C?ZF.grid([8,9,10,11,12,13,14,15,16],(d,h)=>C.data.c.filter(c=>c.d==d&&c.h==h).map(c=>`<b>${ZF.esc(c.name)}</b><br><span class=m>${ZF.esc(c.cr)} cr</span>`).join('')):'<p class=m>You have not saved a timetable yet — open the planner and press Save.</p>';
 });</script></body></html>

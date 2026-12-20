@@ -4,10 +4,12 @@
  "private": true,
  "scripts": {
   "start": "node server.js",
-  "test": "node test.js",
+  "test": "node test.js && node test-ai.js",
+  "test:ai": "node test-ai.js",
   "test:ui": "node test-ui.js",
   "backup": "node scripts/backup.js",
-  "restore": "node scripts/restore.js"
+  "restore": "node scripts/restore.js",
+  "build:site": "node scripts/build-site.js"
  },
  "engines": {
   "node": ">=18"
