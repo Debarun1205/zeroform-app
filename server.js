@@ -250,6 +250,88 @@ route('GET',/^\/api\/ai\/health$/,['admin'],async()=>{const gk=((await q("select
  const gq=groqKey&&process.env.GROQ_TEXT_MODEL?{configured:true,model:process.env.GROQ_TEXT_MODEL,...(await probe((process.env.GROQ_BASE_URL||'https://api.groq.com/openai/v1').replace(/\/+$/,'')+'/models',{Authorization:'Bearer '+groqKey}))}:{configured:false};
  return{order,providers:{gemini:gm,groq:gq}}});
 
+// --- Achievements & Public Monthly Magazine ---
+const ACH_CATS=['research','certificate','cgpa','award','other'];
+const ACH_STS=['pending','approved','featured','rejected'];
+const ACH_MIMES=['image/png','image/jpeg','image/webp','application/pdf'];
+const safeHttp=u=>{const s=String(u||'').trim();if(!s)return'';return/^https?:\/\//i.test(s)?s.slice(0,500):''};
+const monthOk=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(String(m||''))?String(m):new Date().toISOString().slice(0,7);
+
+route('GET',/^\/api\/achievements$/,'any',async({au,url})=>{
+ const st=url.searchParams.get('status'),mo=url.searchParams.get('month'),cond=[],p=[];
+ if(au.role=='student'){p.push(au.username);cond.push(`a.username=$${p.length}`)}
+ if(st&&ACH_STS.includes(st)){p.push(st);cond.push(`a.status=$${p.length}`)}
+ if(mo&&/^\d{4}-\d{2}$/.test(mo)){p.push(mo);cond.push(`a.month_key=$${p.length}`)}
+ const where=cond.length?'where '+cond.join(' and '):'';
+ const rows=await q(`select a.id::int as id,a.username,u.name as student,coalesce(u.roll,'') as roll,a.category,a.title,a.description,a.metric,a.link_url as link,a.file_name as "fileName",a.file_mime as "fileMime",(a.file_data<>'') as "hasFile",a.month_key as month,a.status,a.reviewed_by as "reviewedBy",${ms('a.created_at')} as "createdAt" from achievements a join users u on u.username=a.username ${where} order by a.created_at desc limit 200`,p);
+ return rows});
+
+route('POST',/^\/api\/achievements$/,['student'],async({au,b})=>{
+ const cat=ACH_CATS.includes(String(b.category||'').toLowerCase())?String(b.category).toLowerCase():'other';
+ const title=String(b.title||'').trim().slice(0,160);if(!title)throw E(400,'Achievement title is required');
+ const desc=String(b.description||'').trim().slice(0,1000);
+ const metric=String(b.metric||'').trim().slice(0,80);
+ const link=safeHttp(b.link);if(b.link&&!link)throw E(400,'Link must start with http:// or https://');
+ const mo=monthOk(b.month);
+ let fileName='',fileMime='',fileData='';
+ if(b.fileData){
+  const m=String(b.fileMime||'').toLowerCase();if(!ACH_MIMES.includes(m))throw E(400,'Proof file must be PNG, JPEG, WebP, or PDF');
+  const raw=String(b.fileData).replace(/^data:[^;]+;base64,/,'');
+  if(raw.length>3e6)throw E(400,'Proof file is too large (max ~2 MB)');
+  fileName=String(b.fileName||'proof').replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,80);fileMime=m;fileData=raw}
+ const[row]=await q(`insert into achievements(username,category,title,description,metric,link_url,file_name,file_mime,file_data,month_key,status) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending') returning id::int as id,category,title,description,metric,link_url as link,file_name as "fileName",file_mime as "fileMime",(file_data<>'') as "hasFile",month_key as month,status,${ms('created_at')} as "createdAt"`,
+  [au.username,cat,title,desc,metric,link,fileName,fileMime,fileData,mo]);
+ await audit(au.username,'achievement submit',`${cat} · ${title.slice(0,40)}`);
+ return row});
+
+route('PATCH',/^\/api\/achievements\/(\d+)$/,['admin'],async({au,m,b})=>{
+ const status=String(b.status||'').toLowerCase();if(!ACH_STS.includes(status))throw E(400,'Invalid status');
+ const[row]=await q(`update achievements set status=$1,reviewed_by=$2 where id=$3 returning id::int as id,status,reviewed_by as "reviewedBy",title`,[status,au.username,+m[1]]);
+ if(!row)throw E(404,'Achievement not found');
+ await audit(au.username,'achievement review',`#${row.id} → ${status}`);
+ return row});
+
+route('DELETE',/^\/api\/achievements\/(\d+)$/,['student','admin'],async({au,m})=>{
+ const[ex]=await q('select id::int as id,username,status from achievements where id=$1',[+m[1]]);
+ if(!ex)throw E(404,'Achievement not found');
+ if(au.role=='student'&&(ex.username!=au.username||ex.status!='pending'))throw E(403,'Students can only delete their own pending achievements');
+ await q('delete from achievements where id=$1',[+m[1]]);
+ await audit(au.username,'achievement delete',`#${ex.id}`);
+ return{ok:1}});
+
+route('GET',/^\/api\/achievements\/(\d+)\/proof$/,'any',async({au,m})=>{
+ const[r]=await q('select username,file_name,file_mime,file_data from achievements where id=$1',[+m[1]]);
+ if(!r||!r.file_data)throw E(404,'Proof file not found');
+ if(au.role=='student'&&r.username!=au.username)throw E(403,'Not allowed');
+ return{_buf:Buffer.from(r.file_data,'base64'),_type:r.file_mime||'application/octet-stream',_name:r.file_name||'proof'}});
+
+route('POST',/^\/api\/magazines$/,['admin'],async({au,b})=>{
+ const mo=monthOk(b.month);
+ const title=String(b.title||'').trim().slice(0,160)||`ZeroForm Campus Digest — ${mo}`;
+ const editorial=String(b.editorial||'').trim().slice(0,1500);
+ const rawIds=Array.isArray(b.ids)?b.ids.map(x=>+x).filter(x=>Number.isInteger(x)&&x>0):[];
+ let rows;
+ if(rawIds.length){rows=await q(`select a.id::int as id,u.name as student,coalesce(u.roll,'') as roll,a.category,a.title,a.description,a.metric,a.link_url as link,a.file_name as "fileName",a.file_mime as "fileMime",a.file_data as "fileData",a.month_key as month,a.status from achievements a join users u on u.username=a.username where a.id=any($1::bigint[]) and a.status in ('approved','featured') order by (a.status='featured') desc,a.created_at desc`,[rawIds])}
+ else{rows=await q(`select a.id::int as id,u.name as student,coalesce(u.roll,'') as roll,a.category,a.title,a.description,a.metric,a.link_url as link,a.file_name as "fileName",a.file_mime as "fileMime",a.file_data as "fileData",a.month_key as month,a.status from achievements a join users u on u.username=a.username where a.month_key=$1 and a.status in ('approved','featured') order by (a.status='featured') desc,a.created_at desc`,[mo])}
+ if(!rows.length)throw E(400,'Approve or feature at least one achievement for '+mo+' before publishing');
+ const[mag]=await q(`insert into magazines(month_key,title,editorial,featured_ids,snapshot,published_by) values($1,$2,$3,$4,$5,$6) returning id::int as id,month_key as month,title,editorial,${ms('created_at')} as "publishedAt"`,
+  [mo,title,editorial,JSON.stringify(rows.map(r=>r.id)),JSON.stringify(rows),au.username]);
+ await audit(au.username,'magazine publish',`${mo} · ${rows.length} item(s)`);
+ return{...mag,count:rows.length}});
+
+route('GET',/^\/api\/magazines$/,'public',async()=>{
+ const rows=await q(`select id::int as id,month_key as month,title,editorial,snapshot,published_by as "publishedBy",${ms('created_at')} as "publishedAt" from magazines order by month_key desc,created_at desc limit 24`);
+ return rows.map(m=>{const items=Array.isArray(m.snapshot)?m.snapshot:[];
+  return{id:m.id,month:m.month,title:m.title,editorial:m.editorial,publishedAt:m.publishedAt,count:items.length,
+   items:items.map(it=>({id:it.id,student:it.student,roll:it.roll,category:it.category,title:it.title,description:it.description,metric:it.metric,link:it.link||'',featured:it.status=='featured',hasFile:!!it.fileData,fileName:it.fileName||'',proofUrl:it.fileData?`/api/magazines/${m.id}/proof/${it.id}`:''}))}})});
+
+route('GET',/^\/api\/magazines\/(\d+)\/proof\/(\d+)$/,'public',async({m})=>{
+ const[mag]=await q('select snapshot from magazines where id=$1',[+m[1]]);
+ if(!mag||!Array.isArray(mag.snapshot))throw E(404,'Magazine not found');
+ const it=mag.snapshot.find(x=>+x.id===+m[2]);
+ if(!it||!it.fileData)throw E(404,'Proof not found');
+ return{_buf:Buffer.from(it.fileData,'base64'),_type:it.fileMime||'application/octet-stream',_name:it.fileName||'proof'}});
+
 // --- Live calendar feed (USP #8: RFC-5545 .ics from saved CBCS plan or published lectures) ---
 const icsEsc=s=>String(s||'').replace(/[\\;,]/g,'\\$&').replace(/\r?\n/g,' ');
 const toIcs=items=>{const p=n=>String(n).padStart(2,'0'),b=new Date();b.setDate(b.getDate()-((b.getDay()+6)%7)+7);
@@ -294,6 +376,7 @@ const server=http.createServer(async(req,res)=>{
    if(!au)throw E(401,'Sign in required');if(rt.roles!='any'&&!rt.roles.includes(au.role))throw E(403,'Not allowed')}
   const b=['POST','PUT','PATCH'].includes(req.method)?await body(req):{};
   const out=await rt.fn({au,b,url,hdr:req.headers,m:p.match(rt.re),ip:req.socket.remoteAddress});
+  if(out&&Buffer.isBuffer(out._buf)){res.writeHead(200,{'Content-Type':out._type||'application/octet-stream','Content-Disposition':`inline; filename="${String(out._name||'file').replace(/[^a-zA-Z0-9._-]/g,'_')}"`});return res.end(out._buf)}
   if(out&&typeof out._raw==='string'){res.writeHead(200,{'Content-Type':out._type||'text/plain','Content-Disposition':`inline; filename="${out._name||'export.txt'}"`});return res.end(out._raw)}
   send(res,200,out)}
  catch(e){if(!e.status)console.error(e);send(res,e.status||500,{error:e.status?e.message:'Server error'})}});

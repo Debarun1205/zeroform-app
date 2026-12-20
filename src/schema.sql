@@ -135,3 +135,33 @@ create table if not exists workspaces(
  created_at timestamptz not null default now(),
  updated_at timestamptz not null default now());
 create index if not exists ws_owner on workspaces(owner);
+
+-- Student achievements & public monthly magazine (additive & idempotent)
+create table if not exists achievements(
+ id bigserial primary key,
+ username text not null references users(username),
+ category text not null check (category in ('research','certificate','cgpa','award','other')),
+ title text not null,
+ description text not null default '',
+ metric text not null default '',
+ link_url text not null default '',
+ file_name text not null default '',
+ file_mime text not null default '',
+ file_data text not null default '',
+ month_key text not null,
+ status text not null default 'pending' check (status in ('pending','approved','featured','rejected')),
+ reviewed_by text references users(username),
+ created_at timestamptz not null default now());
+create index if not exists ach_user on achievements(username);
+create index if not exists ach_month on achievements(month_key);
+
+create table if not exists magazines(
+ id bigserial primary key,
+ month_key text not null,
+ title text not null,
+ editorial text not null default '',
+ featured_ids jsonb not null default '[]'::jsonb,
+ snapshot jsonb not null default '[]'::jsonb,
+ published_by text not null references users(username),
+ created_at timestamptz not null default now());
+create index if not exists mag_month on magazines(month_key);

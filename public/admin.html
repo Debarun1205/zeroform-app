@@ -16,6 +16,18 @@
   </div>
   <div class=c><h3><span>📊 Campus Summary</span></h3><div id="ad-campus" class=m>Loading…</div></div>
 </div>
+<div class=c id="sec-ach"><h3><span>🏆 Student Achievements &amp; Monthly Magazine</span><a class=b href="/magazine.html" target="_blank">📰 Open Public Magazine</a></h3>
+  <table id="ach-tb" style="margin-bottom:14px"></table>
+  <div style="border-top:1px solid var(--line);padding-top:12px">
+    <h4 style="margin:0 0 8px">Publish Monthly Magazine Issue</h4>
+    <div class="row-inline" style="margin-bottom:8px;flex-wrap:wrap">
+      <input id="mag-month" type="month" aria-label="Magazine month">
+      <input id="mag-title" placeholder="Issue title (e.g. ZeroForm Digest — Dec 2026)" style="flex:2;min-width:200px">
+    </div>
+    <textarea id="mag-ed" placeholder="Short editorial note celebrating students' research, certificates & CGPA milestones…"></textarea>
+    <p style="margin:8px 0 0"><button type=button class=primary onclick="publishMag()">📰 Publish Monthly Magazine</button> <span id="mag-list" class=m style="margin-left:10px"></span></p>
+  </div>
+</div>
 <div class=c id="sec-web3"><h3><span>⛓ Web3 Registry &amp; Proof Certificates</span><span id="w3-badge" class="pill muted">…</span></h3>
   <div id="w3-stat" class=m style="margin-bottom:10px">Checking registry status…</div>
   <div class=row-inline>
@@ -56,5 +68,13 @@ async function loadCampusAdmin(){const[att,fb,cp,w3]=await Promise.all([ZF.api('
 async function postAdNotice(){const title=$('#ad-nt-title').value.trim(),body=$('#ad-nt-body').value.trim(),category=$('#ad-nt-cat').value;
  if(!title||!body)return ZF.toast('Enter title and message','bad');
  try{await ZF.api('/api/notices',{title,body,category});$('#ad-nt-title').value=$('#ad-nt-body').value='';ZF.toast('Notice published','ok');loadCampusAdmin()}catch(e){ZF.toast(e.message,'bad')}}
-setTimeout(()=>{if(me)loadCampusAdmin()},300);
+async function loadAchAdmin(){if(!$('#mag-month').value)$('#mag-month').value=new Date().toISOString().slice(0,7);
+ const[rows,mags]=await Promise.all([ZF.api('/api/achievements').catch(()=>[]),ZF.api('/api/magazines').catch(()=>[])]);
+ const sc=s=>s=='featured'||s=='approved'?'ok':s=='rejected'?'bad':'warn';
+ $('#ach-tb').innerHTML=rows.length?'<tr><th>Student</th><th>Category</th><th>Achievement</th><th>Month</th><th>Status</th><th>Action</th></tr>'+rows.map(a=>`<tr><td><b>${ZF.esc(a.student)}</b>${a.roll?`<br><span class=m>${ZF.esc(a.roll)}</span>`:''}</td><td><span class="pill muted">${ZF.esc(a.category)}</span></td><td><b>${ZF.esc(a.title)}</b>${a.metric?` · <span class="pill ok">${ZF.esc(a.metric)}</span>`:''}<div class=m style="font-size:12px">${ZF.esc(a.description)}${a.link?` · <a href="${ZF.esc(a.link)}" target="_blank" rel="noopener">Proof link</a>`:''}${a.hasFile?` · 📎 ${ZF.esc(a.fileName||'file')}`:''}</div></td><td>${ZF.esc(a.month)}</td><td><span class="pill ${sc(a.status)}">${a.status=='featured'?'★ featured':ZF.esc(a.status)}</span></td><td style="white-space:nowrap"><button type=button onclick="setAch(${a.id},'approved')">Approve</button> <button type=button class=primary onclick="setAch(${a.id},'featured')">★ Feature</button> <button type=button onclick="setAch(${a.id},'rejected')">Reject</button></td></tr>`).join(''):'<tr><td class=m>No student achievements submitted yet.</td></tr>';
+ $('#mag-list').textContent=mags.length?`Published issues: ${mags.map(m=>m.month+' ('+m.count+')').join(', ')}`:'No magazine issues published yet.'}
+async function setAch(id,status){try{await ZF.api('/api/achievements/'+id,{status},'PATCH');ZF.toast(`Achievement marked ${status}`,'ok');loadAchAdmin()}catch(e){ZF.toast(e.message,'bad')}}
+async function publishMag(){const month=$('#mag-month').value,title=$('#mag-title').value.trim(),editorial=$('#mag-ed').value.trim();
+ try{const r=await ZF.api('/api/magazines',{month,title,editorial});$('#mag-title').value=$('#mag-ed').value='';ZF.toast(`Published magazine "${r.title}" (${r.count} item(s))`,'ok');loadAchAdmin()}catch(e){ZF.toast(e.message,'bad')}}
+setTimeout(()=>{if(me){loadCampusAdmin();loadAchAdmin()}},300);
 </script></body></html>

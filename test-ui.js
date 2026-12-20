@@ -175,5 +175,9 @@ async function open(file,auth){const vc=new VirtualConsole();vc.on('jsdomError',
  w.go('exam');w.load('exam');t('USP: exam shows ground-floor accessibility summary pill',/Ground floor:/.test(text(w,'#main')));
  w.go('tch');w.load('tch');t('USP: teacher schedule shows Load Fairness & Gap Score',/Load Fairness & Gap Score:/.test(text(w,'#main')));
  const lp=await open('index.html');t('landing page renders Campus Reimagined hero, dashboard image & USP section',/Campus/.test(text(lp,'h1'))&&/Reimagined/.test(text(lp,'h1'))&&!!lp.document.querySelector('img[src="/hero-dashboard.jpg"]')&&/Track E/.test(text(lp,'body')));
+ t('landing page links directly to public Magazine',!!lp.document.querySelector('a[href="/magazine.html"]'));
+ const mp=await open('magazine.html');await until(()=>/Campus Magazine|No issues published yet/.test(text(mp,'body')));
+ t('public magazine page renders without sign-in',/Campus/.test(text(mp,'h1'))&&/Magazine/.test(text(mp,'h1')));
+ const stAch=await open('student.html',St);t('student portal includes Achievements upload panel',await until(()=>!!stAch.document.getElementById('ach-title')&&/My Achievements/.test(text(stAch,'#sec-ach'))));
  t('no uncaught script errors in any page',errs.length==0);if(errs.length)console.log(errs.slice(0,5));
  }catch(e){console.log('ERROR',e.stack);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

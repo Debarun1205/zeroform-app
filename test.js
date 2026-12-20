@@ -163,6 +163,21 @@ const exam=(roll,row)=>({data:{seats:[{room:101,r:row,c:3,s:{roll,b:'IT'}},{room
  const icsTok=await get('/api/my/calendar.ics?token='+encodeURIComponent(St));t('calendar.ics accepts ?token= query param',icsTok.s==200&&/BEGIN:VCALENDAR/.test(icsTok.t));
  const mf=await get('/manifest.json');t('PWA manifest.json served',mf.s==200&&/ZeroForm AI/.test(mf.t));
  const hImg=await fetch(B+'/hero-dashboard.jpg');t('hero dashboard image served with image/jpeg',hImg.status==200&&/image\/jpeg/.test(hImg.headers.get('content-type')||''));
+ // --- Student Achievements & Public Monthly Magazine ---
+ const achRes=await call('/api/achievements',St,{category:'research',title:'Edge AI Paper',metric:'IEEE Access 2026',month:'2026-12',description:'Low-power campus sensor inference',link:'https://example.org/paper'});
+ t('achievements: student submits research publication',achRes.s==200&&achRes.j.status=='pending'&&achRes.j.category=='research');
+ const achCgpa=await call('/api/achievements',St,{category:'cgpa',title:'Semester 5 Topper',metric:'9.48 CGPA',month:'2026-12',description:'Department rank 1'});
+ t('achievements: student submits CGPA milestone',achCgpa.s==200&&achCgpa.j.metric=='9.48 CGPA');
+ t('achievements: javascript: proof link rejected -> 400',(await call('/api/achievements',St,{category:'certificate',title:'Bad',link:'javascript:alert(1)'})).s==400);
+ t('achievements: teacher cannot approve -> 403',(await call('/api/achievements/'+achRes.j.id,Te,{status:'approved'},'PATCH')).s==403);
+ const tAch=await call('/api/achievements',Te);t('achievements: teacher sees student achievements',tAch.s==200&&tAch.j.some(x=>x.title=='Edge AI Paper'));
+ const aApr=await call('/api/achievements/'+achRes.j.id,A,{status:'featured'},'PATCH');
+ t('achievements: admin features achievement',aApr.s==200&&aApr.j.status=='featured');
+ t('achievements: student cannot publish magazine -> 403',(await call('/api/magazines',St,{month:'2026-12',title:'No'})).s==403);
+ const magPub=await call('/api/magazines',A,{month:'2026-12',title:'December 2026 Digest',editorial:'Proud of our scholars!'});
+ t('magazines: admin publishes monthly magazine',magPub.s==200&&magPub.j.count==1);
+ const magList=await call('/api/magazines','');
+ t('magazines: publicly readable without sign-in',magList.s==200&&Array.isArray(magList.j)&&magList.j.some(m=>m.title=='December 2026 Digest'&&m.items.some(i=>i.title=='Edge AI Paper'&&i.featured)));
  srv.kill();await new Promise(r=>setTimeout(r,800));await start();
  t('data persists across restart',(await call('/api/publications/exam',A)).j.length==6);t('old token valid after restart (stateless)',(await call('/api/my',St)).s==401?false:true);
  }catch(e){console.log('ERROR',e.message);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

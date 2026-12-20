@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Campus Magazine — ZeroForm AI</title>
+  <meta name="description" content="Public monthly magazine celebrating student research publications, earned certificates, and CGPA excellence at ZeroForm AI.">
+  <meta name="theme-color" content="#040407">
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    body{background:#07070e;color:#f3f4f6}
+    .mag-hero{
+      background:
+        radial-gradient(60% 75% at 22% 30%,rgba(20,90,70,.68),transparent 70%),
+        radial-gradient(55% 80% at 88% 20%,rgba(124,58,237,.72),transparent 72%),
+        #040407;
+      padding:78px 20px 54px;border-bottom:1px solid rgba(196,181,253,.16);text-align:center
+    }
+    .mag-hero .kicker{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#a7f3d0;font-weight:700;margin-bottom:10px}
+    .mag-hero h1{font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif;font-size:clamp(38px,5.4vw,64px);line-height:1.05;margin:0 0 14px;color:#fff}
+    .mag-hero h1 span{background:linear-gradient(95deg,#c4b5fd,#e9d5ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+    .mag-hero p{max-width:650px;margin:0 auto;color:#d1d5db;font-size:17px}
+    .mag-wrap{max-width:1120px;margin:0 auto;padding:36px 20px 64px}
+    .mag-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:24px}
+    .mag-pills{display:flex;gap:8px;flex-wrap:wrap}
+    .mag-pill{padding:7px 14px;border-radius:99px;border:1px solid rgba(196,181,253,.28);background:rgba(255,255,255,.05);color:#e5e7eb;font-size:13px;font-weight:600;cursor:pointer;transition:background var(--t),border-color var(--t)}
+    .mag-pill:hover,.mag-pill[aria-pressed="true"]{background:linear-gradient(135deg,#7c3aed,#9333ea);border-color:#c4b5fd;color:#fff}
+    .mag-issue{background:rgba(255,255,255,.04);border:1px solid rgba(196,181,253,.2);border-radius:18px;padding:24px;margin-bottom:26px}
+    .mag-issue h2{margin:0 0 6px;font-family:"Iowan Old Style",Georgia,serif;font-size:28px;color:#fff}
+    .mag-meta{font-size:13px;color:#a7f3d0;margin-bottom:10px}
+    .mag-ed{color:#cbd5e1;margin:0;font-size:15.5px;line-height:1.6}
+    .mag-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}
+    .mag-card{background:rgba(255,255,255,.045);border:1px solid rgba(196,181,253,.2);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px;transition:transform var(--t),border-color var(--t)}
+    .mag-card:hover{transform:translateY(-3px);border-color:rgba(196,181,253,.55)}
+    .mag-card.featured{border-color:#c4b5fd;background:linear-gradient(160deg,rgba(124,58,237,.18),rgba(20,90,70,.16))}
+    .mag-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+    .mag-cat{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:3px 10px;border-radius:99px;background:rgba(124,58,237,.24);color:#ddd6fe;border:1px solid rgba(196,181,253,.3)}
+    .mag-star{font-size:11.5px;font-weight:700;color:#fde68a}
+    .mag-card h3{margin:2px 0 0;font-size:18px;color:#fff}
+    .mag-metric{display:inline-block;padding:3px 10px;border-radius:99px;background:rgba(16,185,129,.2);color:#6ee7b7;font-size:12.5px;font-weight:700;align-self:flex-start}
+    .mag-desc{color:#cbd5e1;font-size:14px;line-height:1.5;margin:0;flex:1}
+    .mag-by{font-size:13px;color:#9ca3af;border-top:1px solid rgba(255,255,255,.08);padding-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+    .mag-by b{color:#f3f4f6}
+    .mag-proof{color:#c4b5fd;font-weight:600;text-decoration:none;font-size:12.5px}
+    .mag-proof:hover{text-decoration:underline;color:#fff}
+    .mag-empty{text-align:center;padding:56px 20px;background:rgba(255,255,255,.03);border:1px dashed rgba(196,181,253,.28);border-radius:18px;color:#cbd5e1}
+    .mag-img{width:100%;max-height:170px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,.12)}
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="snav">
+    <div class="in">
+      <a class="brand" href="/"><i></i>ZEROFORM <b>AI</b></a>
+      <a href="/product">Product</a>
+      <a href="/magazine.html" aria-current="page">Magazine</a>
+      <a href="/verify.html">Verify</a>
+      <a href="/security">Security</a>
+      <span class="sp"></span>
+      <a class="pill-nav" href="/signin.html">Sign in</a>
+    </div>
+  </header>
+
+  <section class="mag-hero">
+    <div class="kicker">ZeroForm Monthly Showcase · Open Access</div>
+    <h1>Campus <span>Magazine</span></h1>
+    <p>Celebrating our students’ research publications, recently earned certificates, and academic excellence — publicly readable, no sign-in required.</p>
+  </section>
+
+  <main id="main" class="mag-wrap">
+    <div class="mag-bar">
+      <div class="mag-pills" id="issue-pills" aria-label="Magazine issues"></div>
+      <div class="mag-pills" id="cat-pills" aria-label="Filter by category">
+        <button type="button" class="mag-pill" data-cat="all" aria-pressed="true">All</button>
+        <button type="button" class="mag-pill" data-cat="research" aria-pressed="false">Research</button>
+        <button type="button" class="mag-pill" data-cat="certificate" aria-pressed="false">Certificates</button>
+        <button type="button" class="mag-pill" data-cat="cgpa" aria-pressed="false">CGPA</button>
+        <button type="button" class="mag-pill" data-cat="award" aria-pressed="false">Awards</button>
+      </div>
+    </div>
+    <div id="mag-content"><div class="mag-empty">Loading published issues…</div></div>
+  </main>
+
+  <footer class="sf">
+    <div class="wrap">
+      <div><a class="brand" href="/" style="font-size:18px;color:#fff"><i></i>ZeroForm <b>AI</b></a><p>Zero forms. Zero dropdowns. Scan, speak, drag &amp; done.</p></div>
+      <div><h4>Explore</h4><a href="/">Home</a><a href="/product">Product</a><a href="/verify.html">Verify certificate</a></div>
+      <div><h4>Portals</h4><a href="/signin.html?role=student">Submit achievement</a><a href="/signin.html?role=teacher">Teacher portal</a><a href="/signin.html?role=admin">Admin portal</a></div>
+      <div><h4>Trust</h4><a href="/security">Security</a><a href="/privacy">Privacy</a></div>
+      <div class="fine">All published magazine issues are immutable snapshots curated and approved by campus administrators.</div>
+    </div>
+  </footer>
+
+  <script src="config.js"></script>
+  <script>
+    const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const safeUrl=u=>{const s=String(u||'').trim();return /^https?:\/\//i.test(s)||s.startsWith('/api/')?s:''};
+    const CAT={research:'Research Publication',certificate:'Certificate',cgpa:'CGPA Excellence',award:'Award',other:'Achievement'};
+    const API=(window.ZF_API||'').replace(/\/+$/,'');
+    let mags=[],activeIdx=0,activeCat='all';
+
+    function render(){
+      const box=document.getElementById('mag-content'),ip=document.getElementById('issue-pills');
+      if(!mags.length){
+        ip.innerHTML='';
+        box.innerHTML='<div class="mag-empty"><h2 style="color:#fff;margin:0 0 8px">No issues published yet</h2><p>Once an administrator approves student achievements and publishes the monthly digest, it will appear right here for everyone to read.</p><p style="margin-top:16px"><a class="cta-primary" href="/signin.html?role=student">Submit an achievement →</a></p></div>';
+        return;
+      }
+      ip.innerHTML=mags.map((m,i)=>`<button type="button" class="mag-pill" aria-pressed="${i===activeIdx}" onclick="activeIdx=${i};render()">${esc(m.month)} (${m.count})</button>`).join('');
+      const mag=mags[activeIdx]||mags[0];
+      const items=mag.items.filter(x=>activeCat==='all'||x.category===activeCat);
+      const cards=items.length?items.map(it=>{
+        const pu=safeUrl(it.proofUrl?API+it.proofUrl:'');
+        const lk=safeUrl(it.link);
+        const isImg=pu&&/\.(png|jpe?g|webp)$/i.test(it.fileName||'');
+        return `<article class="mag-card${it.featured?' featured':''}">
+          <div class="mag-top"><span class="mag-cat">${esc(CAT[it.category]||it.category)}</span>${it.featured?'<span class="mag-star">★ Featured</span>':''}</div>
+          ${isImg?`<img class="mag-img" src="${esc(pu)}" alt="${esc(it.title)} proof">`:''}
+          <h3>${esc(it.title)}</h3>
+          ${it.metric?`<span class="mag-metric">${esc(it.metric)}</span>`:''}
+          <p class="mag-desc">${esc(it.description||'')}</p>
+          <div class="mag-by"><span><b>${esc(it.student)}</b>${it.roll?' · '+esc(it.roll):''}</span><span>${lk?`<a class="mag-proof" href="${esc(lk)}" target="_blank" rel="noopener">View source ↗</a>`:''}${pu?` <a class="mag-proof" href="${esc(pu)}" target="_blank" rel="noopener">Proof ↗</a>`:''}</span></div>
+        </article>`;
+      }).join(''):'<div class="mag-empty">No entries in this category for '+esc(mag.month)+'.</div>';
+      box.innerHTML=`<section class="mag-issue"><div class="mag-meta">Issue ${esc(mag.month)} · ${mag.count} achievement(s) · Published ${new Date(mag.publishedAt).toLocaleDateString()}</div><h2>${esc(mag.title)}</h2>${mag.editorial?`<p class="mag-ed">${esc(mag.editorial)}</p>`:''}</section><div class="mag-grid">${cards}</div>`;
+    }
+
+    document.querySelectorAll('#cat-pills [data-cat]').forEach(b=>b.onclick=()=>{
+      activeCat=b.dataset.cat;
+      document.querySelectorAll('#cat-pills [data-cat]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+      render();
+    });
+
+    fetch(API+'/api/magazines').then(r=>r.json()).then(d=>{mags=Array.isArray(d)?d:[];render()}).catch(()=>{
+      document.getElementById('mag-content').innerHTML='<div class="mag-empty">Could not load the magazine right now. Please refresh in a moment.</div>';
+    });
+  </script>
+</body>
+</html>

@@ -33,6 +33,7 @@
   </div>
 </div>
 
+<div class=c id="sec-ach"><h3><span>🏆 Student Achievements</span><a class=b href="/magazine.html" target="_blank">📰 View Magazine</a></h3><table id="ach-tb"></table></div>
 <div class=c><h3>My requests</h3><table id=my></table></div>
 </main>
 <script src=config.js></script><script src=auth.js></script><script>
@@ -59,5 +60,8 @@ async function postNotice(){const title=$('#nt-title').value.trim(),body=$('#nt-
  if(!title||!body)return ZF.toast('Enter notice title and message','bad');
  try{await ZF.api('/api/notices',{title,body,category});$('#nt-title').value=$('#nt-body').value='';ZF.toast('Notice published','ok')}catch(e){ZF.toast(e.message,'bad')}}
 async function send(){if(!rq.value)return;await ZF.api('/api/req',{t:rq.value});ZF.C.zf_req=await ZF.api('/api/req');rq.value='';ZF.toast('Request sent','ok');R()}
-ZF.boot(['teacher'],[]).then(async m=>{me=m;ZF.C.my=await ZF.api('/api/my');ZF.nav(m);R();loadExtras();ZF.mountWorkspaces('#recent-ws','teacher')});
+async function loadAch(){const rows=await ZF.api('/api/achievements').catch(()=>[]);
+ const sc=s=>s=='featured'||s=='approved'?'ok':s=='rejected'?'bad':'warn';
+ $('#ach-tb').innerHTML=rows.length?'<tr><th>Student</th><th>Category</th><th>Achievement</th><th>Month</th><th>Status</th></tr>'+rows.map(a=>`<tr><td><b>${ZF.esc(a.student)}</b>${a.roll?`<br><span class=m>${ZF.esc(a.roll)}</span>`:''}</td><td><span class="pill muted">${ZF.esc(a.category)}</span></td><td><b>${ZF.esc(a.title)}</b>${a.metric?` · <span class="pill ok">${ZF.esc(a.metric)}</span>`:''}<div class=m style="font-size:12px">${ZF.esc(a.description)}${a.link?` · <a href="${ZF.esc(a.link)}" target="_blank" rel="noopener">Proof link</a>`:''}${a.hasFile?` · 📎 ${ZF.esc(a.fileName||'file')}`:''}</div></td><td>${ZF.esc(a.month)}</td><td><span class="pill ${sc(a.status)}">${a.status=='featured'?'★ featured':ZF.esc(a.status)}</span></td></tr>`).join(''):'<tr><td class=m>No student achievements submitted yet.</td></tr>'}
+ZF.boot(['teacher'],[]).then(async m=>{me=m;ZF.C.my=await ZF.api('/api/my');ZF.nav(m);R();loadExtras();loadAch();ZF.mountWorkspaces('#recent-ws','teacher')});
 </script></body></html>

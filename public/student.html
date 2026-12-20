@@ -41,6 +41,28 @@
 
 <div class=sec-h><span>Media &amp; Campus Life</span><span class=cnt>2</span></div>
 <div class=c id="sec-ev"><h3>🎉 Campus Events &amp; Voting</h3><table id="ev-tb"></table></div>
+<div class=c id="sec-ach"><h3><span>🏆 My Achievements &amp; Publications</span><a class=b href="/magazine.html" target="_blank">📰 Campus Magazine</a></h3>
+  <p class=m style="margin:4px 0 10px">Upload research papers, recently earned certificates, or excellent CGPA milestones. Approved entries can be featured in the public monthly magazine.</p>
+  <div class="row-inline" style="margin-bottom:8px;flex-wrap:wrap">
+    <select id="ach-cat" aria-label="Category">
+      <option value="research">Research Publication</option>
+      <option value="certificate">Earned Certificate</option>
+      <option value="cgpa">Excellent CGPA</option>
+      <option value="award">Award / Competition</option>
+      <option value="other">Other</option>
+    </select>
+    <input id="ach-title" placeholder="Title (e.g. IEEE Paper on Edge AI / 9.42 CGPA)" style="flex:2;min-width:190px">
+    <input id="ach-metric" placeholder="Highlight (e.g. 9.42 CGPA)" style="flex:1;min-width:120px">
+    <input id="ach-month" type="month" aria-label="Month">
+  </div>
+  <div class="row-inline" style="margin-bottom:8px;flex-wrap:wrap">
+    <input id="ach-link" placeholder="Optional proof link (https://…)" style="flex:2;min-width:180px">
+    <input id="ach-file" type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" aria-label="Upload proof image or PDF" style="flex:1;min-width:160px">
+  </div>
+  <textarea id="ach-desc" placeholder="Brief summary, journal/issuer, or semester details…"></textarea>
+  <p style="margin:10px 0 12px"><button type=button class=primary onclick="submitAch()">Submit achievement</button></p>
+  <table id="ach-tb"></table>
+</div>
 <div class=c id="sec-web3"><h3><span>⛓ Soulbound Badges &amp; Wallet Proofs</span><span id="st-w3-badge" class="pill muted">No wallet</span></h3>
   <div class=row-inline style="margin-bottom:10px">
     <button type=button class=primary onclick="claimBadge()">🏅 Claim ≥75% Attendance Proof</button>
@@ -89,9 +111,21 @@ async function linkStudentWallet(){if(!window.ethereum)return ZF.toast('Install 
   const sig=await window.ethereum.request({method:'personal_sign',params:[ch.message,addr]});
   await ZF.api('/api/web3/link',{address:addr,nonce:ch.nonce,signature:sig});
   ZF.toast('Wallet linked!','ok');loadBadges()}catch(e){ZF.toast(e.message||'Cancelled','bad')}}
+const ACH_LABEL={research:'Research',certificate:'Certificate',cgpa:'CGPA',award:'Award',other:'Other'};
+const readDataUrl=f=>new Promise((ok,no)=>{const x=new FileReader();x.onload=()=>ok(x.result);x.onerror=()=>no(new Error('Could not read file'));x.readAsDataURL(f)});
+async function loadAch(){if(!$('#ach-month').value)$('#ach-month').value=new Date().toISOString().slice(0,7);
+ const rows=await ZF.api('/api/achievements').catch(()=>[]);
+ const sc=s=>s=='featured'?'ok':s=='approved'?'ok':s=='rejected'?'bad':'warn';
+ $('#ach-tb').innerHTML=rows.length?'<tr><th>Category</th><th>Achievement</th><th>Month</th><th>Status</th><th></th></tr>'+rows.map(a=>`<tr><td><span class="pill muted">${ZF.esc(ACH_LABEL[a.category]||a.category)}</span></td><td><b>${ZF.esc(a.title)}</b>${a.metric?` · <span class="pill ok">${ZF.esc(a.metric)}</span>`:''}<div class=m style="font-size:12px">${ZF.esc(a.description)}${a.link?` · <a href="${ZF.esc(a.link)}" target="_blank" rel="noopener">Proof link</a>`:''}${a.hasFile?` · 📎 ${ZF.esc(a.fileName||'file')}`:''}</div></td><td>${ZF.esc(a.month)}</td><td><span class="pill ${sc(a.status)}">${a.status=='featured'?'★ featured':ZF.esc(a.status)}</span></td><td>${a.status=='pending'?`<button type=button onclick="delAch(${a.id})">✕</button>`:''}</td></tr>`).join(''):'<tr><td class=m>No achievements uploaded yet.</td></tr>'}
+async function submitAch(){const category=$('#ach-cat').value,title=$('#ach-title').value.trim(),metric=$('#ach-metric').value.trim(),month=$('#ach-month').value,link=$('#ach-link').value.trim(),description=$('#ach-desc').value.trim(),f=$('#ach-file').files[0];
+ if(!title)return ZF.toast('Enter an achievement title','bad');
+ const payload={category,title,metric,month,link,description};
+ if(f){if(f.size>2*1024*1024)return ZF.toast('Proof file must be under 2 MB','bad');payload.fileName=f.name;payload.fileMime=f.type||'application/octet-stream';payload.fileData=await readDataUrl(f)}
+ try{await ZF.api('/api/achievements',payload);$('#ach-title').value=$('#ach-metric').value=$('#ach-link').value=$('#ach-desc').value='';$('#ach-file').value='';ZF.toast('Achievement submitted for review!','ok');loadAch()}catch(e){ZF.toast(e.message,'bad')}}
+async function delAch(id){try{await ZF.api('/api/achievements/'+id,null,'DELETE');ZF.toast('Removed pending achievement','ok');loadAch()}catch(e){ZF.toast(e.message,'bad')}}
 ZF.boot(['student'],['zf_cbcs_{u}']).then(async me=>{ME=me;ZF.nav(me);const Y=await ZF.api('/api/my').catch(()=>({})),C=ZF.get('zf_cbcs_'+me.u);
  $('#seat').innerHTML=Y.seat?`<div class=big>Room ${Y.seat.room}</div><p>Row ${Y.seat.row}, Seat ${Y.seat.seat} ${Y.seat.ground?'· ground floor':''}</p><span class=m>Roll ${ZF.esc(me.roll)}</span>`:'<p class=m>Seating not published yet.</p>';
  $('#team').innerHTML=Y.team?`<div class=big>Team ${Y.team.no}</div><p>${Y.team.members.map(x=>`#${ZF.esc(x.roll)} ${ZF.esc(x.name)} <span class=m>(${ZF.esc(x.skill)})</span>`).join('<br>')}</p>`:'<p class=m>No team assigned yet.</p>';
  $('#tt').innerHTML=C?ZF.grid([8,9,10,11,12,13,14,15,16],(d,h)=>C.data.c.filter(c=>c.d==d&&c.h==h).map(c=>`<b>${ZF.esc(c.name)}</b><br><span class=m>${ZF.esc(c.cr)} cr</span>`).join('')):'<p class=m>You have not saved a timetable yet — open the planner and press Save.</p>';
- loadCampus();loadBadges();ZF.mountWorkspaces('#recent-ws','student')});
+ loadCampus();loadBadges();loadAch();ZF.mountWorkspaces('#recent-ws','student')});
 </script></body></html>
