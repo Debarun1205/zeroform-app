@@ -341,9 +341,11 @@ window.saveWs=async()=>{try{
  if(window.WS&&window.WS.module===mod){const r=await ZF.api('/api/workspaces/'+window.WS.id,{data:S[mod],lifecycle:'GENERATED'},'PUT');window.WS={...window.WS,...r};ZF.toast(`Saved "${r.title}" (v${r.version})`,'ok');log(`Saved workspace "${r.title}" (v${r.version})`)}
  else{const t=prompt('Save as new workspace — enter a title:',`My ${N[mod]} Draft`);if(!t)return;const r=await ZF.api('/api/workspaces',{title:t,module:mod,data:S[mod],lifecycle:'DRAFT'});window.WS=r;history.replaceState(null,'',`?m=${mod}&ws=${r.id}`);ZF.toast(`Created "${r.title}"`,'ok');log(`Created workspace "${r.title}" (v${r.version})`)}}
  catch(e){log('Save failed: '+e.message,0);ZF.toast(e.message,'bad')}};
-const qs=new URLSearchParams(location.search),q=qs.get('m'),vv=qs.get('v'),wsId=qs.get('ws');
+const qs=new URLSearchParams(location.search),q=qs.get('m'),vv=qs.get('v'),wsId=qs.get('ws'),inp=qs.get('input');
 if(vv&&q&&AL.includes(q)&&U.r!='student'){try{ZF.C['zf_pub_'+q]=await ZF.api(`/api/publications/${q}/${vv}`)}catch(e){}}
 let startMod=AL.includes(q)?q:AL[0];
 if(wsId){try{const w=await ZF.api('/api/workspaces/'+wsId);if(AL.includes(w.module)){window.WS=w;startMod=w.module;M[w.module].sample();if(w.data&&Object.keys(w.data).length)S[w.module]={...S[w.module],...w.data}}}catch(e){}}
-go(startMod);log(window.WS?`Opened workspace "${window.WS.title}" (v${window.WS.version}) — press Save draft to update or Publish to share.`:'Load a file/scan, then type or speak a command. Press Save draft or Publish when done.')});
+go(startMod);
+if(inp==='upload')log(`Workspace "${window.WS?window.WS.title:N[startMod]}" ready — click Upload or Scan to import CSV/PDF/image.`);
+else log(window.WS?`Opened workspace "${window.WS.title}" (v${window.WS.version}) — press Save draft to update or Publish to share.`:'Load a file/scan, then type or speak a command. Press Save draft or Publish when done.')});
 </script></body></html>

@@ -79,3 +79,6 @@ Built from the ZeroForm AI PDF: single-file workspace (4 modules, voice/webcam/u
 - Added shared `ZF.mountWorkspaces()` component in `public/auth.js` + `.ws-*` pill styles in `public/portal.css` (mounted on `admin.html`, `teacher.html`, `student.html`) with filter pills, `+ New Workspace` modal, lifecycle/data-state pills, `Open`, and `Delete`.
 - Wired `?ws=<id>` loading and `Save draft` button (`saveWs()`) into `public/workspace.html`.
 - Updated `docs/CHECKPOINTS.md` (`CP-15`, `CP-33` → ✅; tally `✅ 15 · 🟡 56 · ⬜ 20`).
+## Session 8 (cont.) — Guided 3-Step Workspace Creation Wizard (`CP-15`)
+- Added `public/create-workspace.html`: 3-step guided flow (`1. Select Workflow` → `2. Workspace Details` → `3. Input Method`) with breadcrumb, stepper pills (`Active`/`Done`/`Pending`), radio cards showing module outputs, term/label input, input-method badges (`Recommended` / `Upload` / `Blank Draft`), summary strip (`Ready to Create`), and `Create & Open Workspace →`.
+- Wired `#ws-new-btn` in `public/auth.js` to open `/create-workspace.html` (replacing the inline modal) and handled `?input=upload|sample|blank` in `public/workspace.html`.

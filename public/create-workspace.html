@@ -1,0 +1,96 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Create Workspace · ZeroForm AI</title><meta name=robots content="noindex,nofollow"><link rel=stylesheet href=/tokens.css><link rel=stylesheet href=/portal.css>
+<style>
+.cw-step-bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line-soft)}
+.cw-step{display:inline-flex;align-items:center;gap:10px;padding:7px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface-alt);font-size:13px;font-weight:600;color:var(--muted)}
+.cw-step.active{border-color:var(--cyan-d);background:var(--cyan-soft);color:var(--cyan-d)}
+.cw-step.done{border-color:var(--ok);background:var(--ok-bg);color:var(--ok)}
+.cw-step small{font-weight:500;opacity:.85}
+.cw-opts{display:grid;gap:12px;margin-top:14px}
+.cw-card{display:grid;grid-template-columns:1fr auto;gap:8px 14px;padding:16px 18px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);cursor:pointer;transition:border-color var(--t),background var(--t),box-shadow var(--t);text-align:left;width:100%;color:var(--ink)}
+.cw-card:hover{border-color:var(--cyan);background:var(--surface-alt)}
+.cw-card.on{border-color:var(--cyan-d);background:var(--cyan-soft);box-shadow:0 0 0 2px rgba(18,181,214,.18)}
+.cw-card b{font-size:15.5px;display:block;margin-bottom:3px;color:var(--ink)}
+.cw-card p{margin:0;color:var(--muted);font-size:13.5px}
+.cw-card .cw-out{grid-column:1/-1;border-top:1px solid var(--line-soft);padding-top:8px;margin-top:4px;font-size:12.5px;color:var(--muted)}
+.cw-radio{width:18px;height:18px;border-radius:50%;border:2px solid var(--muted);display:grid;place-items:center;align-self:start;margin-top:2px}
+.cw-card.on .cw-radio{border-color:var(--cyan-d)}
+.cw-card.on .cw-radio::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--cyan-d)}
+.cw-sum{margin-top:16px;padding:12px 16px;border-radius:11px;background:var(--surface-alt);border:1px solid var(--line);font-size:13.5px}
+.cw-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line-soft)}
+.cw-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 10px;border-radius:99px;font-size:11.5px;font-weight:700;background:var(--cyan-soft);color:var(--cyan-d);margin-bottom:6px}
+.cw-badge.ok{background:var(--ok-bg);color:var(--ok)}.cw-badge.warn{background:var(--warn-bg);color:var(--warn)}.cw-badge.muted{background:#eef2f7;color:var(--muted)}
+[data-theme="dark"] .cw-card.on{background:#10384e}
+</style></head>
+<body>
+<main>
+  <div class=m style="font-size:13px"><a id="bc-home" href="/">Home</a> / <a href="/workspace.html">Workspace</a> / <b>Create Workspace</b></div>
+  <div class=c>
+    <span style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan-d);font-weight:700">CP-15 Guided Creation</span>
+    <h1 style="margin:6px 0 4px;font-size:clamp(24px,3.2vw,32px);letter-spacing:-.02em">Create Planning Workspace</h1>
+    <p class=m style="margin:0 0 14px">Choose a workflow, name your draft, and pick how you want to load initial records.</p>
+    <a class=b id="cancel-top" href="/admin.html">Cancel &amp; Back to Dashboard</a>
+    <div class=cw-step-bar id="stepper" aria-label="Creation steps"></div>
+  </div>
+  <div class=c id="step-body"></div>
+</main>
+<script src=config.js></script><script src=auth.js></script>
+<script>
+const $=s=>document.querySelector(s);
+const WF=[
+ {id:'cbcs',name:'CBCS Course Planner',desc:'Validate credit bounds, eliminate time-slot clashes, and assign rooms deterministically.',out:'Output: Conflict-free weekly timetable (PDF / ICS / Excel / CSV)'},
+ {id:'teams',name:'Student Arrangement',desc:'Build balanced project and placement teams from verified roster skills and size policies.',out:'Output: Balanced team pods with unmet-constraint report (PDF / Excel / CSV)'},
+ {id:'exam',name:'Exam Seating Arrangement',desc:'Allocate candidates to unblocked room seats while enforcing capacity and separation rules.',out:'Output: Room-wise seat grid & attendance sheet (PDF / Excel / CSV)'},
+ {id:'tch',name:'Teacher Class Schedule',desc:'Assign faculty lectures respecting availability windows, room fit, and consecutive limits.',out:'Output: Department & instructor timetables (PDF / ICS / Excel / CSV)'}
+];
+const INPUTS=[
+ {id:'sample',badge:'Recommended',bcls:'ok',name:'Load Synthetic Sample Dataset',desc:'Bootstrap the workspace with verified synthetic records and starter constraints so you can test generation immediately.'},
+ {id:'upload',badge:'Upload',bcls:'',name:'Import CSV or Document',desc:'Start an empty draft prepared for RFC-4180 CSV import review or PDF/image AI extraction.'},
+ {id:'blank',badge:'Blank Draft',bcls:'muted',name:'Manual Structured Entry',desc:'Create a clean workspace and add or adjust courses, students, rooms, or lectures yourself.'}
+];
+let ME,ALLOWED=[],step=1,state={module:'cbcs',title:'',term:'',input:'sample'};
+function curWf(){return WF.find(w=>w.id===state.module)||WF[0]}
+function renderStepper(){
+ const labels=[[1,'1. Select Workflow'],[2,'2. Workspace Details'],[3,'3. Input Method']];
+ $('#stepper').innerHTML=labels.map(([n,l])=>`<span class="cw-step ${step===n?'active':step>n?'done':''}">${l} <small>${step===n?'Active':step>n?'Done':'Pending'}</small></span>`).join('')}
+function renderStep(){
+ renderStepper();const wf=curWf();
+ if(step===1){
+  const list=WF.filter(w=>ALLOWED.includes(w.id));
+  $('#step-body').innerHTML=`<h3 style="margin-bottom:4px"><span>1. Select Workflow</span><span class="pill ok">● ${ZF.esc(wf.name)}</span></h3><p class=m style="margin:0">Select which institutional planning module this workspace belongs to.</p>`+
+  `<div class=cw-opts>${list.map(w=>`<button type=button class="cw-card ${state.module===w.id?'on':''}" onclick="pickMod('${w.id}')"><div><b>${ZF.esc(w.name)}</b><p>${ZF.esc(w.desc)}</p></div><span class=cw-radio aria-hidden=true></span><div class=cw-out>${ZF.esc(w.out)}</div></button>`).join('')}</div>`+
+  `<div class=cw-foot><a class=b href="/${ME.r}.html">Cancel</a><button type=button class=primary onclick="nextStep()">Continue to Details →</button></div>`;
+ }else if(step===2){
+  $('#step-body').innerHTML=`<h3 style="margin-bottom:4px"><span>2. Workspace Details</span><span class="pill ok">● ${ZF.esc(wf.name)}</span></h3><p class=m style="margin:0">Give this draft a clear name so your team can find it in Recent Workspaces.</p>`+
+  `<div style="display:grid;gap:14px;margin-top:16px;max-width:600px">`+
+  `<div><label for="cw-title" style="display:block;font-weight:600;font-size:13px;margin-bottom:5px">Workspace name</label><input id="cw-title" style="width:100%" placeholder="e.g. Spring 2027 ${ZF.esc(wf.name)}" value="${ZF.esc(state.title)}" oninput="state.title=this.value"></div>`+
+  `<div><label for="cw-term" style="display:block;font-weight:600;font-size:13px;margin-bottom:5px">Academic term / label (optional)</label><input id="cw-term" style="width:100%" placeholder="e.g. 2026-ODD · Block C" value="${ZF.esc(state.term)}" oninput="state.term=this.value"></div>`+
+  `</div>`+
+  `<div class=cw-foot><button type=button onclick="step=1;renderStep()">← Back</button><button type=button class=primary onclick="nextStep()">Continue to Input Method →</button></div>`;
+ }else{
+  const dispName=(state.title.trim()||`New ${wf.name}`)+(state.term.trim()?` (${state.term.trim()})`:'');
+  $('#step-body').innerHTML=`<h3 style="margin-bottom:4px"><span>3. Input Method</span><span class="pill ok">● ${ZF.esc(wf.name)}</span></h3><p class=m style="margin:0">Choose whether to start with synthetic sample data, CSV/document import, or manual entry.</p>`+
+  `<div class=cw-opts>${INPUTS.map(i=>`<button type=button class="cw-card ${state.input===i.id?'on':''}" onclick="state.input='${i.id}';renderStep()"><div><span class="cw-badge ${i.bcls}">● ${ZF.esc(i.badge)}</span><b>${ZF.esc(i.name)}</b><p>${ZF.esc(i.desc)}</p></div><span class=cw-radio aria-hidden=true></span></button>`).join('')}</div>`+
+  `<div class=cw-sum><b>Ready to Create:</b> Workflow: <b>${ZF.esc(wf.name)}</b> · Name: <b>${ZF.esc(dispName)}</b> · Input: <b>${ZF.esc(state.input)}</b></div>`+
+  `<div class=cw-foot><button type=button onclick="step=2;renderStep()">← Back</button><button type=button class=primary id="cw-go" onclick="createAndOpen()">Create &amp; Open Workspace →</button></div>`;
+ }}
+function pickMod(id){state.module=id;renderStep()}
+function nextStep(){
+ if(step===2&&!state.title.trim()){ZF.toast('Enter a workspace name (or leave a short label)','bad');state.title=`${curWf().name} Draft`}
+ step=Math.min(3,step+1);renderStep()}
+async function createAndOpen(){
+ const wf=curWf(),title=(state.title.trim()||`New ${wf.name}`)+(state.term.trim()?` (${state.term.trim()})`:'');
+ const btn=$('#cw-go');if(btn){btn.disabled=true;btn.textContent='Creating…'}
+ try{
+  const ws=await ZF.api('/api/workspaces',{title,module:state.module,lifecycle:'DRAFT',data_state:state.input==='sample'?'Sample':'Draft',data:{}});
+  location=`/workspace.html?m=${state.module}&ws=${ws.id}&input=${state.input}`;
+ }catch(e){ZF.toast(e.message,'bad');if(btn){btn.disabled=false;btn.textContent='Create & Open Workspace →'}}
+}
+ZF.boot(['admin','teacher','student'],[]).then(m=>{
+ ME=m;ZF.nav(m);
+ $('#bc-home').href='/'+m.r+'.html';$('#cancel-top').href='/'+m.r+'.html';
+ ALLOWED=m.r==='admin'?['cbcs','teams','exam','tch']:m.r==='teacher'?['teams']:['cbcs'];
+ const pre=new URLSearchParams(location.search).get('m');
+ state.module=ALLOWED.includes(pre)?pre:ALLOWED[0];
+ renderStep();
+});
+</script></body></html>

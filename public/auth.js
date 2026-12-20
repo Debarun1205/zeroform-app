@@ -34,20 +34,7 @@ const ZF={C:{},esc:s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','
    box.querySelectorAll('[data-wf]').forEach(b=>b.onclick=()=>{filter=b.dataset.wf;draw()});
    box.querySelectorAll('[data-wdel]').forEach(b=>b.onclick=async()=>{
     try{await ZF.api('/api/workspaces/'+b.dataset.wdel,null,'DELETE');list=list.filter(x=>x.id!==b.dataset.wdel);ZF.toast('Workspace deleted','ok');draw()}catch(e){ZF.toast(e.message,'bad')}});
-   box.querySelector('#ws-new-btn').onclick=()=>{
-    let bg=document.getElementById('ws-modal');if(!bg){bg=document.createElement('div');bg.id='ws-modal';bg.className='zf-modal-bg';bg.setAttribute('role','dialog');bg.setAttribute('aria-modal','true');document.body.appendChild(bg)}
-    bg.innerHTML=`<div class="zf-modal"><h3>Create New Workspace</h3><p class="m" style="margin:0 0 10px">Save separate drafts per semester, section, or exam hall.</p>`+
-     `<label for="ws-t" style="font-weight:600;font-size:13px">Workspace title</label><input id="ws-t" placeholder="e.g. Spring 2027 IT Exam Seating" style="width:100%;margin:6px 0 12px">`+
-     `<label for="ws-m" style="font-weight:600;font-size:13px">Workflow</label><select id="ws-m" style="width:100%;margin:6px 0 14px">${ALLOWED.map(k=>`<option value="${k}">${ZF.esc(NAMES[k])}</option>`).join('')}</select>`+
-     `<div class="m-foot"><button type="button" id="ws-cancel">Cancel</button><button type="button" class="primary" id="ws-create">Create &amp; Open</button></div></div>`;
-    bg.classList.add('open');
-    bg.querySelector('#ws-cancel').onclick=()=>bg.classList.remove('open');
-    bg.onclick=e=>{if(e.target===bg)bg.classList.remove('open')};
-    bg.querySelector('#ws-create').onclick=async()=>{
-     const title=bg.querySelector('#ws-t').value.trim(),module=bg.querySelector('#ws-m').value;
-     try{const w=await ZF.api('/api/workspaces',{title,module,lifecycle:'DRAFT'});bg.classList.remove('open');location=`workspace.html?m=${module}&ws=${w.id}`}
-     catch(e){ZF.toast(e.message,'bad')}};
-   };
+   box.querySelector('#ws-new-btn').onclick=()=>{location='/create-workspace.html'};
   };
   draw();
  },
