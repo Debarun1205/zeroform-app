@@ -73,9 +73,9 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 
 | CP | Title | Status | Notes |
 |---|---|---|---|
-| [CP-41](spec/max-checkpoints/checkpoints/CP-41_csv-template-and-mapping-ui.md) | CSV template and mapping UI | ⬜ | Fixed CSV headers; no mapping UI |
+| [CP-41](spec/max-checkpoints/checkpoints/CP-41_csv-template-and-mapping-ui.md) | CSV template and mapping UI | ✅ | `public/imports.html`: template download, auto-map synonyms, exclusive locking, dup/error counts |
 | [CP-42](spec/max-checkpoints/checkpoints/CP-42_csv-parser-and-normalization.md) | CSV parser and normalization | ✅ | `parseCSV()` in `workspace.html` handles BOM, quotes, escaped quotes, CRLF/LF |
-| [CP-43](spec/max-checkpoints/checkpoints/CP-43_manual-data-entry.md) | Manual data entry | ⬜ | No manual data-entry UI |
+| [CP-43](spec/max-checkpoints/checkpoints/CP-43_manual-data-entry.md) | Manual data entry | ✅ | `public/manual.html`: schema-driven form per workflow → creates saved workspace |
 | [CP-44](spec/max-checkpoints/checkpoints/CP-44_ai-provider-adapter.md) | AI provider adapter | 🟡 | Merged `src/ai/{index,router,gemini,groq,schemas,safety,regex-tier}.js` + `GET /api/ai/health` (`/api/extract` still direct) |
 | [CP-45](spec/max-checkpoints/checkpoints/CP-45_structured-ai-extraction.md) | Structured AI extraction | 🟡 | Gemini JSON mime only; no schema validation/repair/confidence |
 | [CP-46](spec/max-checkpoints/checkpoints/CP-46_ai-rule-interpretation-and-confirmation.md) | AI rule interpretation and confirmation | 🟡 | `#prop` confirmation chips with `role="switch"`, `HARD`/`SOFT` toggle, Apply/Dismiss |
@@ -144,7 +144,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-89](spec/max-checkpoints/checkpoints/CP-89_user-documentation-and-handover.md) | User documentation and handover | 🟡 | README/DEPLOY/AGENTS/HANDOFF exist; no end-user guide |
 | [CP-90](spec/max-checkpoints/checkpoints/CP-90_final-approval-git-and-deployment-gate.md) | Final approval, Git and deployment gate | ⬜ | Gate not executed |
 
-**Tally:** ✅ 15 · 🟡 56 · ⬜ 20 (total 91).
+**Tally:** ✅ 17 · 🟡 56 · ⬜ 18 (total 91).
 
 ## Earlier package: functional requirements (docs/spec/production-docs)
 | FR | Requirement | Status |

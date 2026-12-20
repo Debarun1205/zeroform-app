@@ -1,0 +1,123 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>CSV Mapper &amp; Import · ZeroForm AI</title><meta name=robots content="noindex,nofollow"><link rel=stylesheet href=/tokens.css><link rel=stylesheet href=/portal.css>
+<style>
+.im-map{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0}
+.im-field{background:var(--surface-alt);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.im-field label{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:5px;color:var(--ink)}
+.im-field select{width:100%}
+.im-stats{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.im-err{background:var(--bad-bg);color:var(--bad)}
+</style></head>
+<body>
+<main>
+  <div class=m style="font-size:13px"><a id="bc-home" href="/">Home</a> / <a href="/workspace.html">Workspace</a> / <b>CSV Mapper &amp; Import</b></div>
+  <div class=c>
+    <h3><span>🧾 Smart CSV Template &amp; Column Mapper</span><span class="pill ok">CP-41</span></h3>
+    <p class=m style="margin-top:0">Upload or paste any CSV — even with unfamiliar column headers. Map columns once, fix duplicates or errors inline, then open straight into a saved workspace.</p>
+    <div class=row-inline>
+      <label for="im-mod" style="font-weight:600;font-size:13px">Workflow:</label>
+      <select id="im-mod" onchange="switchMod(this.value)"></select>
+      <button type=button onclick="downloadTemplate()">⬇ Download CSV Template</button>
+      <button type=button onclick="loadAltSample()">Load Alternate-Header Sample</button>
+      <input type=file id="im-file" accept=".csv" hidden onchange="readCsvFile(this.files[0])">
+      <button type=button class=primary onclick="document.getElementById('im-file').click()">📄 Upload .csv</button>
+    </div>
+    <p style="margin:12px 0 6px;font-size:13px;font-weight:600">Or paste raw CSV:</p>
+    <textarea id="im-raw" placeholder="Paste CSV rows here…" oninput="parseRaw()" style="font-family:monospace;min-height:92px"></textarea>
+  </div>
+  <div class=c id="im-map-card" style="display:none">
+    <h3><span>1. Column Header Mapping</span><span class="pill muted" id="im-hdr-cnt">0 columns</span></h3>
+    <div class=im-map id="im-map"></div>
+  </div>
+  <div class=c id="im-grid-card" style="display:none">
+    <h3><span>2. Pre-Flight Validation Preview</span><div class=im-stats id="im-stats"></div></h3>
+    <div style="overflow-x:auto"><table id="im-tb"></table></div>
+    <div class=row-inline style="margin-top:14px;justify-content:space-between">
+      <button type=button onclick="exportMappedCsv()">⬇ Export Mapped CSV</button>
+      <div class=row-inline>
+        <input id="im-title" placeholder="Workspace name (optional)" style="min-width:210px">
+        <button type=button class=primary id="im-go" onclick="createFromImport()">Create Workspace with Valid Rows →</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src=config.js></script><script src=auth.js></script>
+<script>
+const $=s=>document.querySelector(s);
+const SPEC={
+ cbcs:{name:'CBCS Course Planner',key:'name',fields:[
+  {k:'name',l:'Course Title',req:1,syn:['course','course name','course title','subject','title']},
+  {k:'credits',l:'Credits',req:1,syn:['cr','credit','credits','credit hours','unit']},
+  {k:'type',l:'Type (core/elective/lab)',req:0,def:'core',syn:['category','kind','course type']}],
+  tpl:'name,credits,type\nMachine Learning,4,core\nNLP (Elective),3,elective\nML Lab,2,lab',
+  alt:'Course Name,Credit Hours,Category\nMachine Learning,4,core\nMachine Learning,4,core\nCloud Computing,4,core\n,3,elective'},
+ teams:{name:'Student Arrangement',key:'roll',fields:[
+  {k:'roll',l:'Roll Number',req:1,syn:['id','roll no','roll number','student id']},
+  {k:'name',l:'Student Name',req:1,syn:['student','full name','student name']},
+  {k:'gender',l:'Gender (M/F)',req:0,def:'M',syn:['g','sex']},
+  {k:'skill',l:'Primary Skill',req:0,def:'General',syn:['domain','track','specialty']}],
+  tpl:'roll,name,gender,skill\n1,Riya Sen,F,ML\n2,Aman Das,M,Frontend\n3,Tina Roy,F,Backend',
+  alt:'Roll No,Student Name,Sex,Track\n101,Riya Sen,F,ML\n101,Duplicate Riya,F,ML\n102,Aman Das,M,Backend'},
+ exam:{name:'Exam Seating',key:'roll',fields:[
+  {k:'roll',l:'Roll Number',req:1,syn:['roll no','candidate','student id','reg']},
+  {k:'branch',l:'Branch / Dept',req:1,syn:['dept','department','cohort','stream']}],
+  tpl:'roll,branch\nIT-001,IT\nECE-001,ECE\nIT-002,IT',
+  alt:'Candidate ID,Dept\nIT-001,IT\nECE-001,ECE\nIT-001,IT'},
+ tch:{name:'Teacher Schedule',key:'subject',fields:[
+  {k:'prof',l:'Professor',req:1,syn:['faculty','instructor','teacher','name']},
+  {k:'subject',l:'Subject',req:1,syn:['course','course title','topic']},
+  {k:'hours',l:'Hours / Week',req:0,def:'2',syn:['hrs','lectures','count']}],
+  tpl:'prof,subject,hours\nSen,AI,3\nDas,OS,2\nRoy,DB,2',
+  alt:'Instructor,Course Title,Lectures\nSen,AI,3\nDas,Operating Systems,2'}
+};
+let ME,ALLOWED=[],mod='cbcs',headers=[],rawRows=[],mapping={},mapped=[];
+function parseCsv(text){const clean=String(text||'').replace(/^\uFEFF/,''),rows=[];let row=[],cur='',q=false;
+ for(let i=0;i<clean.length;i++){const ch=clean[i];
+  if(q){if(ch=='"'){if(clean[i+1]=='"'){cur+='"';i++}else q=false}else cur+=ch}
+  else{if(ch=='"')q=true;else if(ch==','){row.push(cur.trim());cur=''}
+   else if(ch=='\r'||ch=='\n'){if(ch=='\r'&&clean[i+1]=='\n')i++;row.push(cur.trim());if(row.some(x=>x!==''))rows.push(row);row=[];cur=''}
+   else cur+=ch}}
+ row.push(cur.trim());if(row.some(x=>x!==''))rows.push(row);return rows}
+function autoMap(hdrs){const m={};for(const f of SPEC[mod].fields){
+ const hit=hdrs.find(h=>h.toLowerCase()===f.k||f.syn.includes(h.toLowerCase()));m[f.k]=hit||''}return m}
+function switchMod(m){mod=m;headers=[];rawRows=[];mapping={};mapped=[];$('#im-raw').value='';$('#im-map-card').style.display='none';$('#im-grid-card').style.display='none'}
+function downloadTemplate(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([SPEC[mod].tpl],{type:'text/csv'}));a.download=`zeroform-${mod}-template.csv`;a.click();ZF.toast('Downloaded CSV template','ok')}
+function loadAltSample(){$('#im-raw').value=SPEC[mod].alt;parseRaw();ZF.toast('Loaded alternate-header sample','ok')}
+async function readCsvFile(f){if(!f)return;$('#im-raw').value=await f.text();parseRaw()}
+function parseRaw(){const rows=parseCsv($('#im-raw').value);if(rows.length<2){$('#im-map-card').style.display='none';$('#im-grid-card').style.display='none';return}
+ headers=rows[0];rawRows=rows.slice(1,5001).map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]??''])));
+ mapping=autoMap(headers);$('#im-map-card').style.display='block';$('#im-grid-card').style.display='block';
+ $('#im-hdr-cnt').textContent=`${headers.length} column(s) · ${rawRows.length} row(s)`;renderMap();buildMapped()}
+function renderMap(){const used=new Set(Object.values(mapping).filter(Boolean));
+ $('#im-map').innerHTML=SPEC[mod].fields.map(f=>`<div class=im-field><label><span>${ZF.esc(f.l)}${f.req?' *':''}</span><span class=m>${f.def?'default: '+f.def:'required'}</span></label>`+
+  `<select onchange="mapping['${f.k}']=this.value;renderMap();buildMapped()"><option value="">— Ignore / default —</option>`+
+  headers.map(h=>`<option value="${ZF.esc(h)}" ${mapping[f.k]===h?'selected':''} ${used.has(h)&&mapping[f.k]!==h?'disabled':''}>${ZF.esc(h)}</option>`).join('')+`</select></div>`).join('')}
+function buildMapped(){mapped=rawRows.map(r=>{const o={};for(const f of SPEC[mod].fields){const src=mapping[f.k];o[f.k]=src?String(r[src]??'').trim():(f.def||'')}return o});renderGrid()}
+function validateRow(r,idx,seen){const errs=[];for(const f of SPEC[mod].fields)if(f.req&&!String(r[f.k]||'').trim())errs.push(`Missing ${f.k}`);
+ const kv=String(r[SPEC[mod].key]||'').trim().toLowerCase();let dup=false;if(kv){if(seen.has(kv)){dup=true;errs.push(`Duplicate ${SPEC[mod].key} "${r[SPEC[mod].key]}"`)}seen.add(kv)}
+ return{errs,dup}}
+function renderGrid(){const seen=new Set();let valid=0,errors=0,dups=0;
+ const body=mapped.map((r,i)=>{const v=validateRow(r,i,seen);if(v.dup)dups++;else if(v.errs.length)errors++;else valid++;
+  return `<tr class="${v.errs.length?'im-err':''}"><td>${i+1}</td>`+
+   SPEC[mod].fields.map(f=>`<td><input type=text value="${ZF.esc(r[f.k])}" onchange="mapped[${i}]['${f.k}']=this.value;renderGrid()" style="width:100%;min-width:90px;padding:4px 6px"></td>`).join('')+
+   `<td style="font-size:12px">${v.errs.length?ZF.esc(v.errs.join('; ')):'<span class=ok>✓ Valid</span>'}</td><td><button type=button onclick="mapped.splice(${i},1);renderGrid()">✕</button></td></tr>`}).join('');
+ $('#im-stats').innerHTML=`<span class="pill ok">${valid} Valid</span><span class="pill bad">${errors} Errors</span><span class="pill warn">${dups} Duplicates</span>`;
+ $('#im-tb').innerHTML=`<thead><tr><th>#</th>${SPEC[mod].fields.map(f=>`<th>${ZF.esc(f.l)}</th>`).join('')}<th>Status</th><th></th></tr></thead><tbody>${body}</tbody>`;
+ $('#im-go').disabled=valid===0;$('#im-go').textContent=`Create Workspace with ${valid} Valid Row${valid===1?'':'s'} →`}
+function getValidRows(){const seen=new Set();return mapped.filter(r=>validateRow(r,0,seen).errs.length===0)}
+function toWorkspaceData(rows){
+ if(mod==='cbcs')return{c:rows.map((x,i)=>({id:'c'+i,name:x.name,cr:+x.credits||3,type:x.type||'core',d:null,h:null,lock:false})),R:{target:20,avoid:null,free:[]}};
+ if(mod==='teams')return{size:4,minF:1,st:rows.map((x,i)=>({id:'s'+i,roll:x.roll,name:x.name,g:(x.gender||'M')[0].toUpperCase(),skill:x.skill||'General',t:null}))};
+ if(mod==='exam')return{st:rows.map(x=>({roll:x.roll,b:(x.branch||'IT').toUpperCase()})),pin:null,seats:[101,102,103,104].flatMap(r=>Array.from({length:30},(_,i)=>({room:r,r:i/6|0,c:i%6,bk:false,s:null})))};
+ const L=[];rows.forEach((x,i)=>{for(let j=0;j<(+x.hours||2);j++)L.push({id:'l'+L.length,prof:x.prof,sub:x.subject,room:[201,202,203,204][i%4],d:null,h:null})});
+ return{lec:L,R:{from:10,to:17,maxC:2,only:{}}}}
+function exportMappedCsv(){const cols=SPEC[mod].fields.map(f=>f.k);const csv=[cols.join(','),...getValidRows().map(r=>cols.map(k=>`"${String(r[k]||'').replace(/"/g,'""')}"`).join(','))].join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`zeroform-${mod}-mapped.csv`;a.click();ZF.toast('Exported mapped CSV','ok')}
+async function createFromImport(){const rows=getValidRows();if(!rows.length)return ZF.toast('No valid rows to import','bad');
+ const title=$('#im-title').value.trim()||`${SPEC[mod].name} (CSV Import)`;
+ try{const ws=await ZF.api('/api/workspaces',{title,module:mod,lifecycle:'DRAFT',data:toWorkspaceData(rows)});
+  location=`/workspace.html?m=${mod}&ws=${ws.id}`}catch(e){ZF.toast(e.message,'bad')}}
+ZF.boot(['admin','teacher','student'],[]).then(m=>{ME=m;ZF.nav(m);$('#bc-home').href='/'+m.r+'.html';
+ ALLOWED=m.r==='admin'?['cbcs','teams','exam','tch']:m.r==='teacher'?['teams']:['cbcs'];
+ $('#im-mod').innerHTML=ALLOWED.map(k=>`<option value="${k}">${ZF.esc(SPEC[k].name)}</option>`).join('');
+ const pre=new URLSearchParams(location.search).get('m');mod=ALLOWED.includes(pre)?pre:ALLOWED[0];$('#im-mod').value=mod});
+</script></body></html>

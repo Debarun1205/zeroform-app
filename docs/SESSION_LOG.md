@@ -82,3 +82,10 @@ Built from the ZeroForm AI PDF: single-file workspace (4 modules, voice/webcam/u
 ## Session 8 (cont.) — Guided 3-Step Workspace Creation Wizard (`CP-15`)
 - Added `public/create-workspace.html`: 3-step guided flow (`1. Select Workflow` → `2. Workspace Details` → `3. Input Method`) with breadcrumb, stepper pills (`Active`/`Done`/`Pending`), radio cards showing module outputs, term/label input, input-method badges (`Recommended` / `Upload` / `Blank Draft`), summary strip (`Ready to Create`), and `Create & Open Workspace →`.
 - Wired `#ws-new-btn` in `public/auth.js` to open `/create-workspace.html` (replacing the inline modal) and handled `?input=upload|sample|blank` in `public/workspace.html`.
+## Session 8 (cont.) — Reference Site Parity (`CP-41`, `CP-43`, Panel Filters) & Next-PC Handoff
+- Added `public/imports.html` (`CP-41`): canonical CSV template download, `.csv` upload or paste, alternate-header sample, synonym auto-mapping with exclusive column locking, duplicate-key & error counts, inline editing, mapped CSV export, and one-click `Create Workspace with Valid Rows →`.
+- Added `public/manual.html` (`CP-43`): per-workflow schema-driven form to add/remove courses, students, exam candidates, or lectures and save straight into a workspace.
+- Added segmented panel filter bar (`.ws-pbar`: `All Panels`, `Inputs & Rules`, `Validation`, `Canvas` + quick links to CSV Mapper & Manual Entry) in `public/workspace.html` & `public/workspace-theme.css`.
+- Wired `create-workspace.html` Step 3 (`upload` → `/imports.html`, `blank` → `/manual.html`) and topnav links in `public/auth.js`.
+- Wrote `docs/NEXT_PC_HANDOFF.md` for seamless handoff to a new Antigravity account/PC.
+- Updated `docs/CHECKPOINTS.md` (`CP-41`, `CP-43` → ✅; tally `✅ 17 · 🟡 56 · ⬜ 18`).

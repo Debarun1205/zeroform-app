@@ -160,5 +160,13 @@ async function open(file,auth){const vc=new VirtualConsole();vc.on('jsdomError',
  t('guided create-workspace wizard advances to step 2 (details)',/2\. Workspace Details/.test(text(cw,'#step-body')));
  cw.eval("state.title='Spring Capstone Teams';nextStep()");
  t('guided create-workspace wizard advances to step 3 (input method) with summary',/3\. Input Method/.test(text(cw,'#step-body'))&&/Spring Capstone Teams/.test(text(cw,'#step-body'))&&/Ready to Create:/.test(text(cw,'#step-body')));
+ const im=await open('imports.html?m=cbcs',A);await until(()=>im.document.getElementById('im-mod').options.length==4);
+ im.eval('loadAltSample()');
+ t('CSV mapper auto-maps unfamiliar headers and flags errors/duplicates',/2 Valid/.test(text(im,'#im-stats'))&&/1 Errors/.test(text(im,'#im-stats'))&&/1 Duplicates/.test(text(im,'#im-stats')));
+ const mn=await open('manual.html?m=exam',A);await until(()=>mn.document.getElementById('f_roll'));
+ mn.eval("document.getElementById('f_roll').value='IT-101';document.getElementById('f_branch').value='IT';addRec()");
+ t('manual entry adds record and enables Create Workspace',text(mn,'#mn-cnt')=='1'&&!mn.document.getElementById('mn-go').disabled);
+ w.eval("setPanel('vr')");t('workspace panel filter hides canvas and keeps validation visible',w.document.getElementById('main').style.display=='none'&&w.document.getElementById('vr').style.display=='');
+ w.eval("setPanel('all')");
  t('no uncaught script errors in any page',errs.length==0);if(errs.length)console.log(errs.slice(0,5));
  }catch(e){console.log('ERROR',e.stack);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

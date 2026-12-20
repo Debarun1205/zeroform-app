@@ -1,0 +1,54 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Manual Data Entry · ZeroForm AI</title><meta name=robots content="noindex,nofollow"><link rel=stylesheet href=/tokens.css><link rel=stylesheet href=/portal.css></head>
+<body>
+<main>
+  <div class=m style="font-size:13px"><a id="bc-home" href="/">Home</a> / <a href="/workspace.html">Workspace</a> / <b>Manual Data Entry</b></div>
+  <div class=c>
+    <h3><span>✍️ Manual Structured Data Entry</span><span class="pill ok">CP-43</span></h3>
+    <p class=m style="margin-top:0">Add courses, students, exam candidates, or faculty lectures directly without uploading a CSV or scanning a sheet.</p>
+    <div class=row-inline style="margin-bottom:14px">
+      <label for="mn-mod" style="font-weight:600;font-size:13px">Workflow:</label>
+      <select id="mn-mod" onchange="switchMod(this.value)"></select>
+      <input id="mn-title" placeholder="Workspace name (optional)" style="min-width:210px">
+    </div>
+    <div id="mn-form" class=row-inline style="align-items:flex-end;background:var(--surface-alt);padding:12px;border-radius:10px;border:1px solid var(--line)"></div>
+  </div>
+  <div class=c>
+    <h3><span>Records (<span id="mn-cnt">0</span>)</span><button type=button class=primary id="mn-go" onclick="createWs()" disabled>Create Workspace with Records →</button></h3>
+    <div style="overflow-x:auto"><table id="mn-tb"></table></div>
+  </div>
+</main>
+<script src=config.js></script><script src=auth.js></script>
+<script>
+const $=s=>document.querySelector(s);
+const DEF={
+ cbcs:{name:'CBCS Course Planner',fields:[{k:'name',l:'Course Title',ph:'Machine Learning'},{k:'credits',l:'Credits',t:'number',v:'4'},{k:'type',l:'Type',opts:['core','elective','lab']}]},
+ teams:{name:'Student Arrangement',fields:[{k:'roll',l:'Roll #',ph:'14'},{k:'name',l:'Full Name',ph:'Riya Sen'},{k:'gender',l:'Gender',opts:['F','M']},{k:'skill',l:'Skill',ph:'ML'}]},
+ exam:{name:'Exam Seating',fields:[{k:'roll',l:'Roll #',ph:'IT-042'},{k:'branch',l:'Branch',ph:'IT'}]},
+ tch:{name:'Teacher Schedule',fields:[{k:'prof',l:'Professor',ph:'Sen'},{k:'subject',l:'Subject',ph:'AI'},{k:'hours',l:'Hours/wk',t:'number',v:'3'}]}
+};
+let ALLOWED=[],mod='cbcs',records=[];
+function switchMod(m){mod=m;records=[];renderForm();renderTable()}
+function renderForm(){
+ $('#mn-form').innerHTML=DEF[mod].fields.map(f=>`<div style="flex:1;min-width:130px"><label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px">${ZF.esc(f.l)}</label>`+
+  (f.opts?`<select id="f_${f.k}" style="width:100%">${f.opts.map(o=>`<option value="${o}">${o}</option>`).join('')}</select>`:
+  `<input id="f_${f.k}" type="${f.t||'text'}" placeholder="${ZF.esc(f.ph||'')}" value="${ZF.esc(f.v||'')}" style="width:100%">`)+`</div>`).join('')+
+  `<button type=button class=primary onclick="addRec()">+ Add Record</button>`}
+function addRec(){const o={};for(const f of DEF[mod].fields){const v=$('#f_'+f.k).value.trim();if(!v)return ZF.toast(`Enter ${f.l}`,'bad');o[f.k]=v}
+ records.push(o);for(const f of DEF[mod].fields)if(!f.opts&&!f.v)$('#f_'+f.k).value='';renderTable();ZF.toast('Record added','ok')}
+function renderTable(){$('#mn-cnt').textContent=records.length;$('#mn-go').disabled=!records.length;
+ $('#mn-tb').innerHTML=records.length?`<thead><tr><th>#</th>${DEF[mod].fields.map(f=>`<th>${ZF.esc(f.l)}</th>`).join('')}<th></th></tr></thead><tbody>`+
+  records.map((r,i)=>`<tr><td>${i+1}</td>${DEF[mod].fields.map(f=>`<td>${ZF.esc(r[f.k])}</td>`).join('')}<td><button type=button onclick="records.splice(${i},1);renderTable()">✕</button></td></tr>`).join('')+`</tbody>`:'<tr><td class=m>No records added yet. Use the form above.</td></tr>'}
+function toData(){
+ if(mod==='cbcs')return{c:records.map((x,i)=>({id:'c'+i,name:x.name,cr:+x.credits||3,type:x.type||'core',d:null,h:null,lock:false})),R:{target:20,avoid:null,free:[]}};
+ if(mod==='teams')return{size:4,minF:1,st:records.map((x,i)=>({id:'s'+i,roll:x.roll,name:x.name,g:(x.gender||'M')[0].toUpperCase(),skill:x.skill||'General',t:null}))};
+ if(mod==='exam')return{st:records.map(x=>({roll:x.roll,b:(x.branch||'IT').toUpperCase()})),pin:null,seats:[101,102,103,104].flatMap(r=>Array.from({length:30},(_,i)=>({room:r,r:i/6|0,c:i%6,bk:false,s:null})))};
+ const L=[];records.forEach((x,i)=>{for(let j=0;j<(+x.hours||2);j++)L.push({id:'l'+L.length,prof:x.prof,sub:x.subject,room:[201,202,203,204][i%4],d:null,h:null})});
+ return{lec:L,R:{from:10,to:17,maxC:2,only:{}}}}
+async function createWs(){if(!records.length)return;const title=$('#mn-title').value.trim()||`${DEF[mod].name} (Manual)`;
+ try{const ws=await ZF.api('/api/workspaces',{title,module:mod,lifecycle:'DRAFT',data:toData()});
+  location=`/workspace.html?m=${mod}&ws=${ws.id}`}catch(e){ZF.toast(e.message,'bad')}}
+ZF.boot(['admin','teacher','student'],[]).then(m=>{ZF.nav(m);$('#bc-home').href='/'+m.r+'.html';
+ ALLOWED=m.r==='admin'?['cbcs','teams','exam','tch']:m.r==='teacher'?['teams']:['cbcs'];
+ $('#mn-mod').innerHTML=ALLOWED.map(k=>`<option value="${k}">${ZF.esc(DEF[k].name)}</option>`).join('');
+ const pre=new URLSearchParams(location.search).get('m');mod=ALLOWED.includes(pre)?pre:ALLOWED[0];$('#mn-mod').value=mod;renderForm();renderTable()});
+</script></body></html>

@@ -27,7 +27,17 @@ table.g{border-collapse:collapse;width:100%;table-layout:fixed}.g th,.g td{borde
 <button id="langBtn" title="Command / Voice language" onclick="cycleLang()">EN</button><button id="mic" title="Voice">🎤</button><button onclick="document.getElementById('file').click()">📄 Upload</button><button onclick="openCam()">📷 Scan</button>
 <button onclick="undo()" title="Undo (Ctrl+Z)">↶ Undo</button><button onclick="redo()" title="Redo (Ctrl+Y)">↷ Redo</button><button id="wsb" onclick="saveWs()" title="Save workspace draft">💾 Save draft</button><button onclick="openExport()" title="Export options">⬇ Export</button><button id="pubb" onclick="pub()">📢 Publish</button><button onclick="load(mod)">↺ Sample</button><button type="button" id="zf-theme-btn" onclick="ZF.toggleTheme()" title="Switch to dark theme" aria-label="Switch to dark theme">☾</button><button type="button" onclick="ZF.tour(true)" title="Quick tour" aria-label="Quick tour">?</button><button onclick="setKey()" title="Gemini API key">🔑</button>
 <input type="file" id="file" hidden accept=".csv,.pdf,image/*"></header>
-<div id="log" role="status" aria-live="polite"></div><div id="prop" aria-label="Proposed rules"></div><div id="import-review" aria-live="polite"></div><section id="vr" aria-label="Validation report"></section><div id="chips" style="padding:0 14px"></div><main id="main"></main>
+<div id="log" role="status" aria-live="polite"></div>
+<div class="ws-pbar" role="toolbar" aria-label="Workspace panels">
+  <button type="button" data-vp="all" aria-pressed="true" onclick="setPanel('all')">All Panels</button>
+  <button type="button" data-vp="rules" aria-pressed="false" onclick="setPanel('rules')">Inputs &amp; Rules</button>
+  <button type="button" data-vp="vr" aria-pressed="false" onclick="setPanel('vr')">Validation</button>
+  <button type="button" data-vp="canvas" aria-pressed="false" onclick="setPanel('canvas')">Canvas</button>
+  <span class="sp"></span>
+  <a href="/imports.html" id="ln-imp">🧾 CSV Mapper</a>
+  <a href="/manual.html" id="ln-man">✍️ Manual Entry</a>
+</div>
+<div id="prop" aria-label="Proposed rules"></div><div id="import-review" aria-live="polite"></div><section id="vr" aria-label="Validation report"></section><div id="chips" style="padding:0 14px"></div><main id="main"></main>
 <div id="cam"><div><video id="vid" autoplay playsinline></video><button onclick="snap()">Capture</button> <button onclick="closeCam()">Cancel</button></div></div>
 <script src=config.js></script><script src=auth.js></script>
 <script>
@@ -149,7 +159,11 @@ const TC={
 /* ============ shell ============ */
 const M={cbcs:CB,teams:TM,exam:EX,tch:TC},N={cbcs:'1 · CBCS',teams:'2 · Teams',exam:'3 · Exam Seating',tch:'4 · Teacher Schedule'};
 $('#tabs').innerHTML=Object.keys(N).map(k=>`<button id="t_${k}" onclick="go('${k}')">${N[k]}</button>`).join('');
-function go(k){mod=k;if(!S[k]){M[k].sample();const p=ZF.get(pk(k));if(p)S[k]={...S[k],...p.data}}Object.keys(N).forEach(x=>$('#t_'+x).classList.toggle('on',x==k));clearProp();importDraft=null;renderImportReview();render();chips()}
+function go(k){mod=k;if(!S[k]){M[k].sample();const p=ZF.get(pk(k));if(p)S[k]={...S[k],...p.data}}Object.keys(N).forEach(x=>$('#t_'+x).classList.toggle('on',x==k));if($('#ln-imp'))$('#ln-imp').href='/imports.html?m='+k;if($('#ln-man'))$('#ln-man').href='/manual.html?m='+k;clearProp();importDraft=null;renderImportReview();render();chips()}
+function setPanel(p){document.querySelectorAll('.ws-pbar [data-vp]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.vp===p)));
+ const show=(el,on)=>{if(el)el.style.display=on?'':'none'};
+ show($('#chips'),p==='all'||p==='rules');show($('#prop'),p==='all'||p==='rules');show($('#import-review'),p==='all'||p==='rules');
+ show($('#vr'),p==='all'||p==='vr');show($('#main'),p==='all'||p==='canvas')}
 function load(k){M[k].sample();render();log('Sample data loaded')}
 function render(){$('#main').innerHTML=M[mod].render();scheduleValidate()}
 function drop(a,b){snap0();M[mod].drop(a,b);render();dg=null;kbPick=null}

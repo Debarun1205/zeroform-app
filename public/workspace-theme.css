@@ -77,3 +77,8 @@ table.g{min-width:580px}
 [data-theme="dark"] .card.sel{background:#10384e;outline-color:var(--cyan)}
 [data-theme="dark"] .tm-clr{background:var(--surface-alt)}
 [data-theme="dark"] #chips button{background:var(--surface);color:var(--cyan);border-color:var(--cyan)}
+.ws-pbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
+.ws-pbar button,.ws-pbar a{padding:4px 11px;font-size:12.5px;border-radius:99px;border:1px solid var(--line);background:var(--surface-alt);color:var(--ink);text-decoration:none;cursor:pointer;font-weight:600}
+.ws-pbar button[aria-pressed="true"]{background:var(--cyan-d);color:#fff;border-color:var(--cyan-d)}
+.ws-pbar .sp{flex:1}
+@media print{.ws-pbar{display:none!important}}

@@ -78,10 +78,12 @@ function nextStep(){
  if(step===2&&!state.title.trim()){ZF.toast('Enter a workspace name (or leave a short label)','bad');state.title=`${curWf().name} Draft`}
  step=Math.min(3,step+1);renderStep()}
 async function createAndOpen(){
+ if(state.input==='upload'){location=`/imports.html?m=${state.module}`;return}
+ if(state.input==='blank'){location=`/manual.html?m=${state.module}`;return}
  const wf=curWf(),title=(state.title.trim()||`New ${wf.name}`)+(state.term.trim()?` (${state.term.trim()})`:'');
  const btn=$('#cw-go');if(btn){btn.disabled=true;btn.textContent='Creating…'}
  try{
-  const ws=await ZF.api('/api/workspaces',{title,module:state.module,lifecycle:'DRAFT',data_state:state.input==='sample'?'Sample':'Draft',data:{}});
+  const ws=await ZF.api('/api/workspaces',{title,module:state.module,lifecycle:'DRAFT',data_state:'Sample',data:{}});
   location=`/workspace.html?m=${state.module}&ws=${ws.id}&input=${state.input}`;
  }catch(e){ZF.toast(e.message,'bad');if(btn){btn.disabled=false;btn.textContent='Create & Open Workspace →'}}
 }
