@@ -9,10 +9,6 @@ const canMod=(u,m,w)=>u.role=='admin'||(u.role=='teacher'&&(m=='teams'||(!w&&m==
 const shape={cbcs:'c',teams:'st',exam:'seats',tch:'lec'};
 const lat=m=>`(select id from publications where module='${m}' order by version desc limit 1)`;
 const{summarize,derive,check,report}=require('./src/publish'),backup=require('./src/backup');
-const aiRouter=require('./src/ai/router'),aiGemini=require('./src/ai/gemini'),aiGroq=require('./src/ai/groq'),{cleanText}=require('./src/ai/safety');
-const aiTries=new Map();
-const checkAiLimit=(key,max=25)=>{const now=Date.now(),rec=(aiTries.get(key)||[]).filter(x=>now-x<6e4);if(rec.length>=max)throw E(429,'Too many AI requests, wait a minute');aiTries.set(key,[...rec,now])};
-const getGeminiKey=async()=>((await q("select value from settings where key='gemini_key'"))[0]||{}).value||process.env.GEMINI_API_KEY||'';
 async function savePub(by,m,d,label){if(!d||!Array.isArray(d[shape[m]]))throw E(400,'Invalid data for '+m);
  const v0=check(m,d);if(v0.errors.length)throw E(422,'Rejected — '+v0.errors.slice(0,5).join('; ')+(v0.errors.length>5?` (+${v0.errors.length-5} more)`:''));
  return tx(async run=>{const[{v}]=await run('select coalesce(max(version),0)+1 as v from publications where module=$1',[m]);
@@ -34,7 +30,6 @@ route('GET',/^\/api\/publications\/(\w+)$/,['admin','teacher'],async({au,m})=>{i
  return q(`select version,label,summary,created_by as by,${ms('created_at')} as at from publications where module=$1 order by version desc limit 100`,[m[1]])});
 route('GET',/^\/api\/publications\/(\w+)\/(\d+)$/,['admin','teacher'],async({au,m})=>{if(!canMod(au,mod(m[1]),false))throw E(403,'Not allowed');const p=await getPub(m[1],m[2]);if(!p)throw E(404,'No such version');return p});
 route('POST',/^\/api\/publish\/(\w+)$/,['admin','teacher'],({au,m,b})=>{if(!canMod(au,mod(m[1]),true))throw E(403,'Not allowed');return savePub(au.username,m[1],b.data,String(b.label||'').slice(0,120))});
-route('POST',/^\/api\/validate\/(\w+)$/,'any',({au,m,b})=>{const k=mod(m[1]);if(!(canMod(au,k,false)||(au.role=='student'&&k=='cbcs')))throw E(403,'Not allowed');if(!b.data||!Array.isArray(b.data[shape[k]]))throw E(400,'Invalid data for '+k);return report(k,b.data)});
 route('POST',/^\/api\/publications\/(\w+)\/(\d+)\/restore$/,['admin'],async({au,m})=>{const p=await getPub(mod(m[1]),m[2]);if(!p)throw E(404,'No such version');return savePub(au.username,m[1],p.data,`Restored v${m[2]}`)});
 // --- student CBCS plans (versioned) ---
 route('GET',/^\/api\/plan$/,['student','admin'],async({au,url})=>{const u=au.role=='admin'&&url.searchParams.get('u')||au.username;
@@ -66,24 +61,38 @@ route('GET',/^\/api\/stats$/,['admin'],async()=>({users:(await q('select count(*
 // --- backup / restore (disaster recovery on free tiers) ---
 route('GET',/^\/api\/backup$/,['admin'],async({au})=>{await audit(au.username,'backup download');return backup.exportAll()});
 route('POST',/^\/api\/restore$/,['admin'],async({au,b})=>{if(b.app!='zeroform-ai')throw E(400,'Not a ZeroForm backup');const r=await backup.importAll(b);await audit(au.username,'restore',JSON.stringify(r));return r});
-// --- AI layer: command parsing + provider health ---
-route('GET',/^\/api\/ai\/health$/,['admin'],async()=>{const keys={gemini:await getGeminiKey(),groq:process.env.GROQ_API_KEY||''};
- const[gm,gq]=await Promise.all([aiGemini.listModels({apiKey:keys.gemini}),aiGroq.listModels({apiKey:keys.groq})]);
- return{order:aiRouter.getOrder(),breakers:aiRouter.getBreakerStatus(),providers:{gemini:gm,groq:gq}}});
-route('POST',/^\/api\/ai\/parse-command$/,'any',async({au,b,ip})=>{checkAiLimit('u:'+au.username,Number(process.env.AI_RATE_LIMIT)||25);checkAiLimit('ip:'+ip,Number(process.env.AI_IP_RATE_LIMIT)||40);
- const m=mod(String(b.module||''));if(!(canMod(au,m,false)||(au.role=='student'&&m=='cbcs')))throw E(403,'Not allowed');
- const text=cleanText(b.text,1200);if(!text)throw E(400,'Empty command');
- const lang=['en','bn','hi','en-IN','bn-IN','hi-IN'].includes(b.lang)?b.lang:'en';
- const keys={gemini:await getGeminiKey(),groq:process.env.GROQ_API_KEY||''};
- const out=await aiRouter.parseCommand({mod:m,text,lang,context:b.context,keys});
- await audit(au.username,'AI parse',`${m} · ${out.provider} · ${out.proposals.length} rule(s)`);return out});
 // --- Gemini proxy ---
 route('POST',/^\/api\/key$/,['admin'],async({b})=>{await q('insert into settings(key,value) values($1,$2) on conflict(key) do update set value=$2',['gemini_key',String(b.key||'')]);return{ok:1}});
-route('POST',/^\/api\/extract$/,'any',async({au,b})=>{const key=await getGeminiKey();
+route('POST',/^\/api\/extract$/,'any',async({au,b})=>{const key=((await q("select value from settings where key='gemini_key'"))[0]||{}).value||process.env.GEMINI_API_KEY;
  if(!key)throw E(400,'Gemini key not set — admin: press 🔑 in the workspace, or set GEMINI_API_KEY');
  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:b.mime,data:b.data}},{text:String(b.prompt)+' Output only JSON.'}]}],generationConfig:{responseMimeType:'application/json'}})});
  const j=await r.json();await audit(au.username,'AI scan');return JSON.parse(j.candidates[0].content.parts[0].text)});
+
+// --- validation report (read-only, same rules as publish; never writes or publishes) ---
+const vHits=new Map(),V_RATE=+process.env.VALIDATE_RATE_PER_MIN||120;
+route('POST',/^\/api\/validate\/(\w+)$/,'any',({au,m,b})=>{
+ const now=Date.now(),rec=(vHits.get(au.username)||[]).filter(x=>now-x<6e4);if(rec.length>=V_RATE)throw E(429,'Too many checks, wait a minute');vHits.set(au.username,[...rec,now]);
+ const k=mod(m[1]);if(!(au.role=='admin'||(au.role=='teacher'&&k=='teams')||(au.role=='student'&&k=='cbcs')))throw E(403,'Not allowed');
+ const d=b.data;if(!d||!Array.isArray(d[shape[k]])||d[shape[k]].length>20000)throw E(400,'Invalid data for '+k);
+ try{return report(k,d)}catch{throw E(400,'Invalid data for '+k)}});
+
+// --- AI command parsing: proposes typed rules only; never applies, validates or publishes (src/ai, docs/AI_LAYER_SPEC.md) ---
+const AI=require('./src/ai'),aiHits=new Map(),AI_RATE=+process.env.AI_RATE_PER_MIN||20;
+route('POST',/^\/api\/ai\/parse-command$/,'any',async({au,b})=>{
+ const now=Date.now(),rec=(aiHits.get(au.username)||[]).filter(x=>now-x<6e4);if(rec.length>=AI_RATE)throw E(429,'Too many commands, wait a minute');aiHits.set(au.username,[...rec,now]);
+ const m=mod(String(b.module||''));if(!(au.role=='admin'||(au.role=='teacher'&&m=='teams')||(au.role=='student'&&m=='cbcs')))throw E(403,'Not allowed');
+ const text=typeof b.text=='string'?b.text.trim():'';if(!text)throw E(400,'Type or say a command');if(text.length>AI.MAX_TEXT)throw E(400,`Command too long (max ${AI.MAX_TEXT} characters)`);
+ const gk=((await q("select value from settings where key='gemini_key'"))[0]||{}).value||process.env.GEMINI_API_KEY;
+ const r=await AI.parseCommand({module:m,text,lang:b.lang,context:b.context},{keys:{gemini:gk}});
+ console.log(`ai parse-command module=${m} tier=${r.tier} provider=${r.provider} ms=${r.latencyMs} attempts=${r.attempts.map(a=>a.provider+':'+(a.ok?'ok':a.skipped||a.status)).join(',')}`);
+ await audit(au.username,'AI command',`${m} · ${r.provider}`);return r});
+route('GET',/^\/api\/ai\/health$/,['admin'],async()=>{const gk=((await q("select value from settings where key='gemini_key'"))[0]||{}).value||process.env.GEMINI_API_KEY||'';
+ const groqKey=process.env.GROQ_API_KEY||'',order=(process.env.AI_PROVIDER_ORDER||'gemini,groq').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+ const probe=async(url,hdr)=>{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),5000);try{const r=await fetch(url,{headers:hdr,signal:ac.signal});return{ok:r.ok,status:r.status}}catch{return{ok:false,status:'unreachable'}}finally{clearTimeout(tm)}};
+ const gm=gk?{configured:true,model:process.env.GEMINI_MODEL||'gemini-flash-latest',...(await probe((process.env.GEMINI_BASE_URL||'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/,'')+'/models',{'x-goog-api-key':gk}))}:{configured:false};
+ const gq=groqKey&&process.env.GROQ_TEXT_MODEL?{configured:true,model:process.env.GROQ_TEXT_MODEL,...(await probe((process.env.GROQ_BASE_URL||'https://api.groq.com/openai/v1').replace(/\/+$/,'')+'/models',{Authorization:'Bearer '+groqKey}))}:{configured:false};
+ return{order,providers:{gemini:gm,groq:gq}}});
 
 const body=req=>new Promise(ok=>{let b=[],n=0;req.on('data',d=>{n+=d.length;if(n<30e6)b.push(d)});req.on('end',()=>{try{ok(JSON.parse(Buffer.concat(b))||{})}catch{ok({})}})});
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css'},ORIGIN=process.env.CORS_ORIGIN||'*';

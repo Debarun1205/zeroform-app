@@ -4,9 +4,10 @@
  "private": true,
  "scripts": {
   "start": "node server.js",
-  "test": "node test.js && node test-ai.js",
-  "test:ai": "node test-ai.js",
+  "test": "node test.js",
   "test:ui": "node test-ui.js",
+  "test:ai": "node test-ai.js",
+  "test:all": "node test.js && node test-ui.js && node test-ai.js",
   "backup": "node scripts/backup.js",
   "restore": "node scripts/restore.js",
   "build:site": "node scripts/build-site.js"

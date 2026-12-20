@@ -11,47 +11,62 @@ async function derive(m,d,id,run){
  if(m=='teams')await bulk(run,'team_members',['pub_id','roll','name','gender','skill','team_no'],d.st.filter(x=>x.t!=null).map(x=>[id,String(x.roll),x.name,x.g,x.skill,x.t+1]));
  if(m=='tch')await bulk(run,'lectures',['pub_id','prof','subject','room','day','hour'],d.lec.filter(x=>x.d!=null).map(x=>[id,x.prof,x.sub,x.room,x.d,x.h]))}
 
+// Structured validation report (CP-63). One model for all four workflows: {severity, code, message, affected, fix}.
+// Hard errors (severity "error") reject a publish; warnings publish but need attention. check() below is the legacy string view.
+const FIX={
+ CBCS_SLOT_CLASH:'Move one of the two courses to a free slot, or remove one from the plan.',
+ CBCS_CREDITS_TARGET:'Add or remove a course, or change the credit target and press Apply & arrange.',
+ CBCS_LAB_AVOIDED_HOUR:'Move the lab to another hour, or drop the "avoid" rule.',
+ CBCS_FREE_WINDOW:'Move the course out of the protected window, or remove the "keep free" rule.',
+ EXAM_BROKEN_DESK:'Move the candidate to a working desk, or mark the desk usable again.',
+ EXAM_DUPLICATE_ROLL:'Keep one seat for this roll number and clear the other.',
+ EXAM_SAME_BRANCH:'Swap one candidate with a neighbour from another branch.',
+ EXAM_UNSEATED:'Free a desk (undo a broken-desk mark) or add room capacity, then re-arrange.',
+ TEAMS_DUPLICATE_ROLL:'Check the student list: this roll number appears more than once.',
+ TEAMS_OVER_SIZE:'Move a student to a team with space, or raise the team size.',
+ TEAMS_MIN_FEMALE:'Swap a student between teams, or lower the minimum.',
+ TEAMS_UNASSIGNED:'Drag the remaining students into a team, or press Apply & arrange.',
+ TCH_PROF_DOUBLE:'Move one of the lectures to a different slot.',
+ TCH_ROOM_DOUBLE:'Move one lecture to another room or slot.',
+ TCH_MAX_CONSECUTIVE:'Insert a gap between the lectures, or raise the consecutive limit.',
+ TCH_OUTSIDE_WINDOW:'Move the lecture inside the working hours, or widen the window.',
+ TCH_PROF_DAY:'Move the lecture to one of the days this professor is available.',
+ TCH_UNPLACED:'Drag the lecture onto the grid; a slot that is free for the professor and room will be accepted.',
+};
 function report(m,d){
- const items=[];let placed=0,total=0;
- const add=(severity,code,message,affected=[],suggestion='')=>items.push({severity,code,message,affected,suggestion});
- if(m=='cbcs'){const cs=d.c||[];total=cs.length;placed=cs.filter(c=>c.d!=null).length;
-  const seen={};let clashes=0;for(const c of cs)if(c.d!=null){const k=c.d+'-'+c.h;
-   if(seen[k]){clashes++;add('fail','CBCS_SLOT_CLASH',`slot clash ${D[c.d]} ${c.h}:00 (${seen[k]} / ${c.name})`,[seen[k],c.name],'Drag one course to a free slot.')}
-   seen[k]=c.name}
-  if(!clashes)add('pass','CBCS_NO_CLASH','No timetable slot clashes',[]);
-  const cr=cs.filter(c=>c.d!=null).reduce((a,c)=>a+(+c.cr||0),0),tg=(d.R&&+d.R.target)||0;
-  if(tg&&cr<tg)add('warn','CBCS_CREDIT_TARGET',`${cr}/${tg} credits scheduled`,[],'Add or unlock courses to reach the target credit load.');
-  else if(tg)add('pass','CBCS_CREDIT_TARGET',`Credit target met (${cr}/${tg} credits)`,[])}
- if(m=='exam'){const ss=d.seats||[];total=(d.st||[]).length||ss.filter(x=>x.s).length;placed=ss.filter(x=>x.s).length;
-  const rolls=new Set();let broken=0,dups=0,adj=0;
-  ss.forEach((s,i)=>{if(!s.s)return;const r=String(s.s.roll);
-   if(s.bk){broken++;add('fail','EXAM_BROKEN_DESK',`${r} assigned to a broken desk (room ${s.room})`,[r,`Room ${s.room}`],'Move student to an available desk.')}
-   if(rolls.has(r)){dups++;add('fail','EXAM_DUP_ROLL','duplicate roll '+r,[r],'Remove the duplicate seat assignment.')}rolls.add(r);
-   const n=ss[i+1];if(n&&n.s&&n.room==s.room&&n.r==s.r&&n.c==s.c+1&&n.s.b==s.s.b){adj++;add('warn','EXAM_SAME_BRANCH',`same-branch neighbours ${r} / ${n.s.roll} in room ${s.room}`,[r,String(n.s.roll)],'Swap one desk with another branch.')}});
-  if(!broken)add('pass','EXAM_NO_BROKEN','No students on broken desks',[]);
-  if(!dups)add('pass','EXAM_NO_DUP','No duplicate roll numbers',[]);
-  if(!adj)add('pass','EXAM_BRANCH_ALT','Branches separated across adjacent seats',[])}
- if(m=='teams'){const st=d.st||[];total=st.length;placed=st.filter(x=>x.t!=null).length;
-  const rolls=new Set(),cnt={},f={};let dups=0,over=0,lowF=0;
-  for(const x of st){const r=String(x.roll);if(rolls.has(r)){dups++;add('fail','TEAM_DUP_ROLL','duplicate roll '+r,[r],'Keep each roll in only one record.')}rolls.add(r);
-   if(x.t!=null){cnt[x.t]=(cnt[x.t]||0)+1;if(x.g=='F')f[x.t]=(f[x.t]||0)+1}}
-  for(const t in cnt){if(d.size&&cnt[t]>d.size){over++;add('fail','TEAM_OVERSIZE',`team ${+t+1} has ${cnt[t]} members (max ${d.size})`,[`Team ${+t+1}`],'Move an extra member to another team.')}
-   if(d.minF&&(f[t]||0)<d.minF){lowF++;add('warn','TEAM_MIN_FEMALE',`team ${+t+1} has fewer than ${d.minF} female member(s)`,[`Team ${+t+1}`],'Swap members to meet the minimum rule.')}}
-  if(!dups)add('pass','TEAM_NO_DUP','No duplicate roll numbers',[]);
-  if(!over)add('pass','TEAM_SIZE_OK','All teams within max size',[]);
-  if(d.minF&&!lowF)add('pass','TEAM_MIN_FEMALE','All teams meet minimum female rule',[])}
- if(m=='tch'){const lec=d.lec||[];total=lec.length;placed=lec.filter(l=>l.d!=null).length;
-  const P={},Rm={},g={},mc=d.R&&d.R.maxC;let pc=0,rc=0,cc=0;
-  for(const l of lec)if(l.d!=null){const kp=`${l.prof}|${l.d}|${l.h}`,kr=`${l.room}|${l.d}|${l.h}`;
-   if(P[kp]){pc++;add('fail','TCH_PROF_CLASH',`Prof. ${l.prof} double-booked ${D[l.d]} ${l.h}:00`,[l.prof,`${D[l.d]} ${l.h}:00`],'Move one lecture to a different slot.')}
-   if(Rm[kr]){rc++;add('fail','TCH_ROOM_CLASH',`room ${l.room} double-booked ${D[l.d]} ${l.h}:00`,[`Room ${l.room}`,`${D[l.d]} ${l.h}:00`],'Assign a free room or slot.')}
-   P[kp]=Rm[kr]=1;(g[l.prof+'|'+l.d]=g[l.prof+'|'+l.d]||[]).push(l.h)}
-  if(mc)for(const k in g){const hs=g[k].sort((a,b)=>a-b);let run=1;for(let i=1;i<hs.length;i++){run=hs[i]==hs[i-1]+1?run+1:1;
-   if(run>mc){cc++;const pr=k.split('|')[0];add('warn','TCH_MAX_CONSEC',`Prof. ${pr} exceeds ${mc} consecutive classes`,[pr],'Spread one lecture to another day or hour.');break}}}
-  if(!pc)add('pass','TCH_NO_PROF_CLASH','No teacher double-bookings',[]);
-  if(!rc)add('pass','TCH_NO_ROOM_CLASH','No room double-bookings',[]);
-  if(mc&&!cc)add('pass','TCH_MAX_CONSEC',`No teacher exceeds ${mc} consecutive classes`,[])}
- const fail=items.filter(x=>x.severity=='fail').length,warn=items.filter(x=>x.severity=='warn').length,pass=items.filter(x=>x.severity=='pass').length;
- return{module:m,ok:fail==0,counts:{pass,fail,warn,placed,total},items}}
-function check(m,d){const r=report(m,d);return{errors:r.items.filter(x=>x.severity=='fail').map(x=>x.message),warnings:r.items.filter(x=>x.severity=='warn').map(x=>x.message)}}
+ const items=[];let stats={placed:0,total:0,unit:'items'};
+ const add=(severity,code,message,affected=[])=>items.push({severity,code,message,affected:affected.map(String).slice(0,10),fix:FIX[code]});
+ const hrs=h=>`${h}:00`;
+ if(m=='cbcs'){const seen={},R=d.R||{},placed=d.c.filter(c=>c.d!=null),warned=new Set();
+  for(const c of d.c)if(c.d!=null){const k=c.d+'-'+c.h;if(seen[k])add('error','CBCS_SLOT_CLASH',`slot clash ${D[c.d]} ${hrs(c.h)} (${seen[k]} / ${c.name})`,[seen[k],c.name]);seen[k]=c.name}
+  const cr=placed.reduce((a,c)=>a+(+c.cr||0),0);stats={placed:placed.length,total:d.c.length,unit:'courses placed',credits:cr};
+  if(R.target&&cr!=R.target)add('warning','CBCS_CREDITS_TARGET',`plan has ${cr} credits, target is ${R.target}`);
+  for(const c of placed){
+   if(R.avoid!=null&&c.type=='lab'&&c.h==R.avoid)add('warning','CBCS_LAB_AVOIDED_HOUR',`${c.name} (lab) starts at ${hrs(c.h)}, which you asked to avoid`,[c.name]);
+   for(const f of R.free||[])if(f.d==c.d&&(f.p=='all'||(f.p=='am'?c.h<12:c.h>=12))&&!warned.has(c.name)){warned.add(c.name);add('warning','CBCS_FREE_WINDOW',`${c.name} is on ${D[c.d]} ${hrs(c.h)}, which you asked to keep free`,[c.name])}}}
+ if(m=='exam'){const rolls=new Set();d.seats.forEach((s,i)=>{if(!s.s)return;const r=String(s.s.roll);
+   if(s.bk)add('error','EXAM_BROKEN_DESK',`${r} assigned to a broken desk (room ${s.room})`,[r,'room '+s.room]);
+   if(rolls.has(r))add('error','EXAM_DUPLICATE_ROLL','duplicate roll '+r,[r]);rolls.add(r);
+   const n=d.seats[i+1];if(n&&n.s&&n.room==s.room&&n.r==s.r&&n.c==s.c+1&&n.s.b==s.s.b)add('warning','EXAM_SAME_BRANCH',`same-branch neighbours ${r} / ${n.s.roll} in room ${s.room}`,[r,n.s.roll])});
+  const seated=d.seats.filter(x=>x.s).length,total=Array.isArray(d.st)?d.st.length:seated;stats={placed:seated,total,unit:'candidates seated'};
+  if(total>seated)add('warning','EXAM_UNSEATED',`${total-seated} candidate(s) have no seat`)}
+ if(m=='teams'){const rolls=new Set(),cnt={},f={};for(const x of d.st){const r=String(x.roll);if(rolls.has(r))add('error','TEAMS_DUPLICATE_ROLL','duplicate roll '+r,[r]);rolls.add(r);if(x.t!=null){cnt[x.t]=(cnt[x.t]||0)+1;if(x.g=='F')f[x.t]=(f[x.t]||0)+1}}
+  for(const t in cnt){if(d.size&&cnt[t]>d.size)add('error','TEAMS_OVER_SIZE',`team ${+t+1} has ${cnt[t]} members (max ${d.size})`,['team '+(+t+1)]);if(d.minF&&(f[t]||0)<d.minF)add('warning','TEAMS_MIN_FEMALE',`team ${+t+1} has fewer than ${d.minF} female member(s)`,['team '+(+t+1)])}
+  const un=d.st.filter(x=>x.t==null);stats={placed:d.st.length-un.length,total:d.st.length,unit:'students in teams'};
+  if(un.length)add('warning','TEAMS_UNASSIGNED',`${un.length} student(s) are not in a team`,un.map(x=>x.name||x.roll))}
+ if(m=='tch'){const P={},Rm={},g={},R=d.R||{},mc=R.maxC;
+  for(const l of d.lec)if(l.d!=null){const kp=`${l.prof}|${l.d}|${l.h}`,kr=`${l.room}|${l.d}|${l.h}`;
+   if(P[kp])add('error','TCH_PROF_DOUBLE',`Prof. ${l.prof} double-booked ${D[l.d]} ${hrs(l.h)}`,[l.prof,l.sub]);
+   if(Rm[kr])add('error','TCH_ROOM_DOUBLE',`room ${l.room} double-booked ${D[l.d]} ${hrs(l.h)}`,['room '+l.room,l.sub]);P[kp]=Rm[kr]=1;(g[l.prof+'|'+l.d]=g[l.prof+'|'+l.d]||[]).push(l.h)}
+  if(mc)for(const k in g){const hs=g[k].sort((a,b)=>a-b);let run=1;for(let i=1;i<hs.length;i++){run=hs[i]==hs[i-1]+1?run+1:1;if(run>mc){add('warning','TCH_MAX_CONSECUTIVE',`Prof. ${k.split('|')[0]} exceeds ${mc} consecutive classes`,[k.split('|')[0]]);break}}}
+  const only=R.only||{};
+  for(const l of d.lec)if(l.d!=null){
+   if(R.from!=null&&R.to!=null&&(l.h<R.from||l.h>=R.to))add('warning','TCH_OUTSIDE_WINDOW',`${l.sub} (Prof. ${l.prof}) at ${D[l.d]} ${hrs(l.h)} is outside ${hrs(R.from)}–${hrs(R.to)}`,[l.sub,l.prof]);
+   if(Array.isArray(only[l.prof])&&!only[l.prof].includes(l.d))add('warning','TCH_PROF_DAY',`Prof. ${l.prof} is set to teach only ${only[l.prof].map(x=>D[x]).join(', ')}, but ${l.sub} is on ${D[l.d]}`,[l.prof,l.sub])}
+  const un=d.lec.filter(l=>l.d==null);stats={placed:d.lec.length-un.length,total:d.lec.length,unit:'lectures placed'};
+  if(un.length)add('warning','TCH_UNPLACED',`${un.length} lecture(s) not placed`,un.map(l=>`${l.sub} (${l.prof})`))}
+ const errors=items.filter(i=>i.severity=='error').length;
+ return{module:m,items,counts:{errors,warnings:items.length-errors},stats,publishable:errors==0};
+}
+function check(m,d){const r=report(m,d);return{errors:r.items.filter(i=>i.severity=='error').map(i=>i.message),warnings:r.items.filter(i=>i.severity=='warning').map(i=>i.message)}}
 module.exports={summarize,bulk,derive,check,report};

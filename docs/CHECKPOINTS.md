@@ -62,7 +62,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-32](spec/max-checkpoints/checkpoints/CP-32_api-response-and-error-standard.md) | API response and error standard | 🟡 | {error} JSON + HTTP codes; no envelope/error codes/requestId |
 | [CP-33](spec/max-checkpoints/checkpoints/CP-33_workspace-crud-api.md) | Workspace CRUD API | ⬜ | Publications are not workspaces/projects |
 | [CP-34](spec/max-checkpoints/checkpoints/CP-34_dataset-import-api.md) | Dataset import API | ⬜ | CSV parsed client-side; no import API |
-| [CP-35](spec/max-checkpoints/checkpoints/CP-35_rule-interpretation-api.md) | Rule interpretation API | ✅ | `POST /api/ai/parse-command` with schema validation, rate limits, `needsConfirmation:true` |
+| [CP-35](spec/max-checkpoints/checkpoints/CP-35_rule-interpretation-api.md) | Rule interpretation API | 🟡 | Merged Claude A1 + Antigravity A1 (`POST /api/ai/parse-command`, schema-repair, PII masking, rate limit) |
 | [CP-36](spec/max-checkpoints/checkpoints/CP-36_document-extraction-api.md) | Document extraction API | 🟡 | /api/extract (Gemini only, hardcoded model, no schema validation) |
 | [CP-37](spec/max-checkpoints/checkpoints/CP-37_validation-api.md) | Validation API | 🟡 | Server check() on publish/plan; no standalone /validate endpoint |
 | [CP-38](spec/max-checkpoints/checkpoints/CP-38_generation-api.md) | Generation API | ⬜ | Solvers run client-side in workspace.html |
@@ -74,15 +74,15 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | CP | Title | Status | Notes |
 |---|---|---|---|
 | [CP-41](spec/max-checkpoints/checkpoints/CP-41_csv-template-and-mapping-ui.md) | CSV template and mapping UI | ⬜ | Fixed CSV headers; no mapping UI |
-| [CP-42](spec/max-checkpoints/checkpoints/CP-42_csv-parser-and-normalization.md) | CSV parser and normalization | 🟡 | Naive split(","): no quotes/BOM/encoding handling |
+| [CP-42](spec/max-checkpoints/checkpoints/CP-42_csv-parser-and-normalization.md) | CSV parser and normalization | ✅ | `parseCSV()` in `workspace.html` handles BOM, quotes, escaped quotes, CRLF/LF |
 | [CP-43](spec/max-checkpoints/checkpoints/CP-43_manual-data-entry.md) | Manual data entry | ⬜ | No manual data-entry UI |
-| [CP-44](spec/max-checkpoints/checkpoints/CP-44_ai-provider-adapter.md) | AI provider adapter | ✅ | `src/ai/gemini.js`, `src/ai/groq.js`, `src/ai/router.js` + `GET /api/ai/health` |
+| [CP-44](spec/max-checkpoints/checkpoints/CP-44_ai-provider-adapter.md) | AI provider adapter | 🟡 | Merged `src/ai/{index,router,gemini,groq,schemas,safety,regex-tier}.js` + `GET /api/ai/health` (`/api/extract` still direct) |
 | [CP-45](spec/max-checkpoints/checkpoints/CP-45_structured-ai-extraction.md) | Structured AI extraction | 🟡 | Gemini JSON mime only; no schema validation/repair/confidence |
-| [CP-46](spec/max-checkpoints/checkpoints/CP-46_ai-rule-interpretation-and-confirmation.md) | AI rule interpretation and confirmation | ✅ | Confirmation chips in `workspace.html` with hard/soft toggle, remove, Apply/Dismiss |
+| [CP-46](spec/max-checkpoints/checkpoints/CP-46_ai-rule-interpretation-and-confirmation.md) | AI rule interpretation and confirmation | 🟡 | `#prop` confirmation chips with `role="switch"`, `HARD`/`SOFT` toggle, Apply/Dismiss |
 | [CP-47](spec/max-checkpoints/checkpoints/CP-47_voice-input-enhancement.md) | Voice input enhancement | 🟡 | Web Speech + text fallback; no language selection/Bengali/Hindi |
-| [CP-48](spec/max-checkpoints/checkpoints/CP-48_ai-fallback-and-graceful-degradation.md) | AI fallback and graceful degradation | ✅ | Gemini → Groq → regex → none tiers + offline fallback + tier badge in UI |
-| [CP-49](spec/max-checkpoints/checkpoints/CP-49_prompt-safety-and-data-minimization.md) | Prompt safety and data minimization | ⬜ | No pseudonymization/prompt-injection defences |
-| [CP-50](spec/max-checkpoints/checkpoints/CP-50_import-provenance-and-user-correction.md) | Import provenance and user correction | ⬜ | No import review screen/provenance/confidence |
+| [CP-48](spec/max-checkpoints/checkpoints/CP-48_ai-fallback-and-graceful-degradation.md) | AI fallback and graceful degradation | 🟡 | Gemini → Groq → built-in regex → example + offline fallback (`/api/extract` still single-provider) |
+| [CP-49](spec/max-checkpoints/checkpoints/CP-49_prompt-safety-and-data-minimization.md) | Prompt safety and data minimization | 🟡 | Free-text roll/prof masking + hallucination guard + `<user_text>` delimiter (commands only) |
+| [CP-50](spec/max-checkpoints/checkpoints/CP-50_import-provenance-and-user-correction.md) | Import provenance and user correction | ✅ | `#import-review` panel with source/row provenance, confidence dots, inline edits, Accept all ≥ 90%, undo |
 
 ## PHASE 06 — SCHEDULING, ALLOCATION & VALIDATION ENGINE
 
@@ -100,7 +100,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-60](spec/max-checkpoints/checkpoints/CP-60_teacher-schedule-data-model.md) | Teacher schedule data model | 🟡 | Lecture cards, rooms 201–204 |
 | [CP-61](spec/max-checkpoints/checkpoints/CP-61_teacher-timetable-generation.md) | Teacher timetable generation | 🟡 | Greedy; hours/consecutive/day rules |
 | [CP-62](spec/max-checkpoints/checkpoints/CP-62_shared-solver-strategy.md) | Shared solver strategy | ⬜ | Each module has its own greedy solver |
-| [CP-63](spec/max-checkpoints/checkpoints/CP-63_cross-workflow-validation-report.md) | Cross-workflow validation report | ✅ | `report()` + `POST /api/validate/:mod` + live `#vr` panel with severity, code, affected items & remediation |
+| [CP-63](spec/max-checkpoints/checkpoints/CP-63_cross-workflow-validation-report.md) | Cross-workflow validation report | 🟡 | Merged Claude `report()` + `FIX` map + debounced server `#vr` panel (no click-to-highlight yet) |
 | [CP-64](spec/max-checkpoints/checkpoints/CP-64_manual-edit-lock-and-revalidation.md) | Manual edit, lock and revalidation | 🟡 | Lock on CBCS only; revalidate on publish |
 
 ## PHASE 07 — WORKFLOW COMPLETION & USER EXPERIENCE
@@ -144,7 +144,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-89](spec/max-checkpoints/checkpoints/CP-89_user-documentation-and-handover.md) | User documentation and handover | 🟡 | README/DEPLOY/AGENTS/HANDOFF exist; no end-user guide |
 | [CP-90](spec/max-checkpoints/checkpoints/CP-90_final-approval-git-and-deployment-gate.md) | Final approval, Git and deployment gate | ⬜ | Gate not executed |
 
-**Tally:** ✅ 10 · 🟡 56 · ⬜ 25 (total 91).
+**Tally:** ✅ 7 · 🟡 61 · ⬜ 23 (total 91).
 
 ## Earlier package: functional requirements (docs/spec/production-docs)
 | FR | Requirement | Status |

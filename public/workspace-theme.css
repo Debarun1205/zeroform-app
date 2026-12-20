@@ -26,6 +26,21 @@ button,input{background:#fff;color:var(--ink);border:1px solid var(--line)}heade
 #proposals .pact .apply{background:var(--cyan-d);color:#fff;border-color:var(--cyan-d);font-weight:600}
 #proposals .pact .apply:hover{background:var(--navy);border-color:var(--navy)}
 #langBtn{font-size:12px;padding:6px 9px;border-radius:99px;font-weight:600}
+#prop .pwrap{display:inline-flex;align-items:center;gap:4px;margin:0 8px 6px 0}
+#prop .pwrap .pc{margin:0}
+#prop .ht{border-radius:99px;padding:2px 8px;font-size:10.5px;font-weight:700;border:none;cursor:pointer}
+#prop .ht.hard{background:var(--navy);color:#fff}#prop .ht.soft{background:#dbe7f6;color:var(--navy)}
 #vr .badge.ok{background:var(--ok)}#vr .badge.warn{background:var(--warn)}#vr .badge.fail{background:var(--bad)}
 #vr .vr-body{flex:1;min-width:0}#vr .vr-sub{color:var(--muted);font-size:12px;margin-top:2px}#vr .vr-sum{font-size:12.5px;color:var(--muted);font-weight:500;margin-left:8px}
-@media print{#proposals,#vr{display:none}}
+#import-review{margin:8px 14px;display:none;background:#fff;border:1px solid var(--line);border-left:4px solid var(--cyan-d);border-radius:12px;padding:12px 16px;box-shadow:0 2px 10px #0b1b3a14}
+#import-review .ir-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:13.5px}
+#import-review .ir-wrap{overflow-x:auto;max-height:320px;overflow-y:auto;border:1px solid var(--line);border-radius:8px}
+#import-review table{width:100%;border-collapse:collapse;font-size:12.5px}#import-review th,#import-review td{padding:6px 8px;border-bottom:1px solid #edf1f7;text-align:left;vertical-align:middle}
+#import-review th{background:#f4f7fb;color:var(--muted);font-weight:600;position:sticky;top:0}
+#import-review td input[type=text]{min-width:90px;padding:4px 6px;font-size:12.5px;width:100%}
+#import-review .cdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+#import-review .cdot.hi{background:var(--ok)}#import-review .cdot.mid{background:var(--warn)}#import-review .cdot.lo{background:var(--bad)}
+#import-review .ed-tag{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:99px;font-size:10.5px;background:#e3f8fd;color:var(--cyan-d);font-weight:600}
+#import-review .ir-act{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+#import-review .ir-act .apply{background:var(--cyan-d);color:#fff;border-color:var(--cyan-d);font-weight:600}
+@media print{#proposals,#vr,#import-review{display:none}}

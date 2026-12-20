@@ -39,3 +39,16 @@ Built from the ZeroForm AI PDF: single-file workspace (4 modules, voice/webcam/u
 - Added live `#vr` validation report panel in `public/workspace.html` (reusing `#vr` styles in `public/workspace-theme.css`) updating on every render with severity badges, rule codes, affected items, and remediation suggestions (all escaped with `ZF.esc`).
 - Tests: `test.js` **69/69**, `test-ai.js` **21/21**, `test-ui.js` **43/43**.
 - Next: Track A3 (import review screen with confidence, CP-50) or Track A4 (keyboard move + a11y basics, CP-18/64/69).
+## Session 8 (cont.) — Track A3 (CP-50, CP-42)
+- Replaced naive `split(',')` CSV parsing in `public/workspace.html` with RFC-4180-aware `parseCSV()` (handles UTF-8 BOM, quoted fields, escaped quotes, CRLF/LF).
+- Added `#import-review` staging panel in `public/workspace.html` & `public/workspace-theme.css`: shows source filename, row provenance, confidence dots (`hi`/`mid`/`lo`), inline editable fields (preserves original snapshot + `edited` badge), include/exclude checkboxes, delete row, **Accept all ≥ 90%**, **Import N accepted** (undoable via `snap0()`), and **Cancel**. All untrusted values escaped via `ZF.esc`.
+- Tests: `test.js` **69/69**, `test-ai.js` **21/21**, `test-ui.js` **49/49**.
+- Next: Track A4 (keyboard move + a11y basics, CP-18/64/69).
+## Session 8 (combined merge) — Claude A1+A2 + Antigravity A1+A2+A3
+- Merged Claude's `zeroform-app-A1-A2.zip` with Antigravity's Track A1+A2+A3 (`CP-35, 42, 44, 46, 48, 49, 50, 63`):
+  - **AI layer (`src/ai/`):** adopted Claude's stricter pipeline (`index, router, gemini, groq, schemas, safety, regex-tier`) with header-only `x-goog-api-key`, 1 schema-repair retry, free-text roll/prof masking + hallucination guard; removed duplicate `src/ai/regex.js`; kept Antigravity's admin `GET /api/ai/health`.
+  - **Validation (`src/publish.js`):** adopted Claude's `report(m,d)` + `FIX` map + debounced server `#vr` panel (offline `"Validation unavailable"`, `aria-expanded`).
+  - **Workspace UX (`public/workspace.html`, `public/workspace-theme.css`):** kept Claude's `textContent`-built `#prop` + `#vr` panels, layered in Antigravity's cycling `#langBtn` (`EN`/`বাংলা`/`हिन्दी`), per-chip `HARD`/`SOFT` toggle, RFC-4180 `parseCSV()`, and `#import-review` staging panel (provenance, confidence dots, inline edit, Accept all ≥ 90%, undoable).
+- Updated `docs/TRANSITION.md` (§3–§4) and `docs/CHECKPOINTS.md` (tally `✅ 7 · 🟡 61 · ⬜ 23`).
+- Verified `npm run test:all`: `test.js` **87/87**, `test-ui.js` **66/66**, `test-ai.js` **41/41** (**194 passed, 0 failed**).
+- Next: migrate `/api/extract` onto `src/ai/router.js` (CP-45/48/49) or Track A4 (keyboard move + a11y, CP-18/64/69).

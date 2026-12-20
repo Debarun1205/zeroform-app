@@ -1,6 +1,6 @@
 // Integration test (real SQL via embedded PGlite): `npm test`. Set DATABASE_URL to run against Postgres instead.
 const{spawn}=require('child_process'),os=require('os'),fs=require('fs'),path=require('path');
-const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zf-')),PORT=8456,B='http://localhost:'+PORT,env={...process.env,PORT,DATA_DIR:dir,SESSION_SECRET:'test-secret'};
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zf-')),PORT=8456,B='http://localhost:'+PORT,env={...process.env,PORT,DATA_DIR:dir,SESSION_SECRET:'test-secret',GEMINI_API_KEY:'',GROQ_API_KEY:'',VALIDATE_RATE_PER_MIN:'30'};
 let srv,ok=0,bad=0;const t=(n,c)=>{c?ok++:bad++;console.log((c?'PASS ':'FAIL ')+n)};
 const start=async()=>{srv=spawn('node',['server.js'],{cwd:__dirname,env,stdio:'ignore'});for(let i=0;i<60;i++){try{if((await fetch(B+'/api/health')).ok)return}catch{}await new Promise(r=>setTimeout(r,500))}throw Error('server did not start')};
 const call=async(p,tok,b,m)=>{const r=await fetch(B+p,{method:m||(b?'POST':'GET'),headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:b?JSON.stringify(b):undefined});return{s:r.status,j:await r.json().catch(()=>null)}};
@@ -48,12 +48,6 @@ const exam=(roll,row)=>({data:{seats:[{room:101,r:row,c:3,s:{roll,b:'IT'}},{room
  t('password change',(await call('/api/password',St,{old:'stud123',new:'newpass1'})).s==200&&!!(await L('student','newpass1')).token);
  t('audit log populated',(await call('/api/log',A)).j.length>8);t('stats',(await call('/api/stats',A)).j.modules.length==3);
  t('AI extract w/o key → clean 400',(await call('/api/extract',A,{mime:'image/png',data:'',prompt:'x'})).s==400);
- t('AI parse-command unauthenticated → 401',(await call('/api/ai/parse-command','',{module:'cbcs',text:'20 credits'})).s==401);
- t('AI parse-command student forbidden on exam → 403',(await call('/api/ai/parse-command',St,{module:'exam',text:'alternate branches'})).s==403);
- const ap=await call('/api/ai/parse-command',A,{module:'cbcs',text:'Build a 20-credit timetable, keep Friday afternoon free'});
- t('AI parse-command falls back to regex with needsConfirmation',(ap.s==200&&ap.j.tier=='regex'&&ap.j.needsConfirmation===true&&ap.j.proposals.length==2));
- t('AI health forbidden for student → 403',(await call('/api/ai/health',St)).s==403);
- const ah=await call('/api/ai/health',A);t('AI health returns order & breakers without secrets',ah.s==200&&Array.isArray(ah.j.order)&&!!ah.j.breakers&&!JSON.stringify(ah.j).includes('apiKey'));
 
  t('exam: student on broken desk rejected (422)',(await call('/api/publish/exam',A,{data:{seats:[{room:101,r:0,c:0,bk:true,s:{roll:'IT-9',b:'IT'}}]}})).s==422);
  t('tch: teacher double-booking rejected',(await call('/api/publish/tch',A,{data:{lec:[{prof:'Sen',sub:'A',room:201,d:0,h:10},{prof:'Sen',sub:'B',room:202,d:0,h:10}]}})).s==422);
@@ -61,10 +55,6 @@ const exam=(roll,row)=>({data:{seats:[{room:101,r:row,c:3,s:{roll,b:'IT'}},{room
  t('cbcs: slot clash in student plan rejected',(await call('/api/plan',St,{data:{c:[{name:'A',d:1,h:9,cr:4},{name:'B',d:1,h:9,cr:4}]}},'PUT')).s==422);
  const wr=(await call('/api/publish/teams',A,{data:{size:4,minF:1,st:[{roll:1,g:'M',t:0},{roll:2,g:'M',t:0}]}})).j;t('soft rule violations publish with warnings',wr.version>0&&wr.warnings.length==1);
  const wr2=(await call('/api/publish/exam',A,{data:{seats:[{room:101,r:0,c:0,s:{roll:'IT-1',b:'IT'}},{room:101,r:0,c:1,s:{roll:'IT-2',b:'IT'}}]}})).j;t('same-branch neighbours warn',wr2.warnings.length==1);
- const vf=await call('/api/validate/exam',A,{data:{seats:[{room:101,r:0,c:0,bk:true,s:{roll:'IT-9',b:'IT'}}]}});t('validate API returns structured fail item',vf.s==200&&vf.j.ok===false&&vf.j.items.some(x=>x.severity=='fail'&&x.code=='EXAM_BROKEN_DESK'&&x.suggestion));
- const vw=await call('/api/validate/teams',A,{data:{size:4,minF:1,st:[{roll:1,g:'M',t:0},{roll:2,g:'M',t:0}]}});t('validate API returns structured warn item',vw.s==200&&vw.j.ok===true&&vw.j.items.some(x=>x.severity=='warn'&&x.code=='TEAM_MIN_FEMALE'));
- const vp=await call('/api/validate/tch',A,{data:{lec:[{prof:'Sen',sub:'AI',room:201,d:0,h:10}],R:{maxC:2}}});t('validate API returns pass items when clean',vp.s==200&&vp.j.ok===true&&vp.j.counts.fail==0&&vp.j.counts.warn==0&&vp.j.items.some(x=>x.severity=='pass'));
- t('validate API forbids student on exam → 403',(await call('/api/validate/exam',St,{data:{seats:[]}})).s==403);
  await call('/api/publish/exam',A,exam('IT-042',2));
  const bk=await call('/api/backup',A);t('admin can export backup',bk.s==200&&bk.j.publications.length>=4&&bk.j.users.length>=3);t('student cannot export backup',(await call('/api/backup',St)).s==403);
  t('restore is idempotent',(await call('/api/restore',A,bk.j)).j.publications==0);
@@ -74,6 +64,55 @@ const exam=(roll,row)=>({data:{seats:[{room:101,r:row,c:3,s:{roll,b:'IT'}},{room
  const A2=(await (await fetch('http://localhost:'+P2+'/api/login',{method:'POST',body:JSON.stringify({u:'admin',p:'admin123'})})).json()).token;
  const rr=await c2('/api/restore',A2,bk.j);t('restore into EMPTY database rebuilds history',rr.j.publications==bk.j.publications.length&&(await c2('/api/publications/exam',A2)).j.length==bk.j.publications.filter(p=>p.module=='exam').length);
  t('restore rebuilds derived query tables',(await c2('/api/room/101',A2)).j.some(x=>x.roll=='IT-042'));s2.kill();
+
+ // --- validation report (CP-63): contract for all four workflows + read-only endpoint ---
+ const{report,check:chk}=require('./src/publish');
+ const wf=r=>r.items.every(i=>['error','warning'].includes(i.severity)&&/^[A-Z]+(_[A-Z]+)+$/.test(i.code)&&typeof i.message=='string'&&i.message&&Array.isArray(i.affected)&&i.affected.every(x=>typeof x=='string')&&typeof i.fix=='string'&&i.fix.length>10);
+ const sev=(r,v)=>[...new Set(r.items.filter(i=>i.severity==v).map(i=>i.code))].sort().join();
+ const V={
+  cbcs:{c:[{name:'ML',cr:4,type:'core',d:1,h:9},{name:'OS',cr:4,type:'core',d:1,h:9},{name:'DBMS Lab',cr:2,type:'lab',d:4,h:13},{name:'NLP',cr:3,type:'elective',d:null,h:null}],R:{target:20,avoid:13,free:[{d:4,p:'pm'}]}},
+  exam:{seats:[{room:101,r:0,c:0,s:{roll:'IT-001',b:'IT'}},{room:101,r:0,c:1,s:{roll:'IT-002',b:'IT'}},{room:101,r:0,c:2,bk:true,s:{roll:'ECE-001',b:'ECE'}},{room:101,r:1,c:0,s:{roll:'IT-001',b:'IT'}}],st:[1,2,3,4,5].map(i=>({roll:'X-'+i,b:'IT'}))},
+  teams:{size:2,minF:1,st:[{roll:1,name:'A',g:'M',t:0},{roll:2,name:'B',g:'M',t:0},{roll:3,name:'C',g:'M',t:0},{roll:3,name:'D',g:'F',t:null}]},
+  tch:{lec:[{prof:'Sen',sub:'AI',room:201,d:1,h:11},{prof:'Sen',sub:'ML',room:202,d:1,h:11},{prof:'Das',sub:'OS',room:201,d:1,h:11},{prof:'Das',sub:'DB',room:203,d:2,h:7},{prof:'Das',sub:'CN',room:203,d:2,h:8},{prof:'Das',sub:'AL',room:203,d:2,h:9},{prof:'Sen',sub:'XX',room:204,d:null,h:null}],R:{from:9,to:17,maxC:2,only:{Das:[1]}}},
+ };
+ const rp=Object.fromEntries(Object.entries(V).map(([k,d])=>[k,report(k,d)]));
+ t('report: every item in all four modules has severity, code, message, affected[], fix',Object.values(rp).every(wf)&&Object.values(rp).every(r=>r.items.length>0));
+ t('report cbcs: clash is an error; credit/lab-hour/free-window are warnings',sev(rp.cbcs,'error')=='CBCS_SLOT_CLASH'&&sev(rp.cbcs,'warning')=='CBCS_CREDITS_TARGET,CBCS_FREE_WINDOW,CBCS_LAB_AVOIDED_HOUR'&&rp.cbcs.stats.placed==3&&rp.cbcs.stats.total==4&&rp.cbcs.stats.credits==10);
+ t('report exam: broken desk + duplicate roll errors; same-branch + unseated warnings',sev(rp.exam,'error')=='EXAM_BROKEN_DESK,EXAM_DUPLICATE_ROLL'&&sev(rp.exam,'warning')=='EXAM_SAME_BRANCH,EXAM_UNSEATED'&&rp.exam.stats.placed==4&&rp.exam.stats.total==5);
+ t('report teams: duplicate roll + over size errors; min-female + unassigned warnings',sev(rp.teams,'error')=='TEAMS_DUPLICATE_ROLL,TEAMS_OVER_SIZE'&&sev(rp.teams,'warning')=='TEAMS_MIN_FEMALE,TEAMS_UNASSIGNED');
+ t('report tch: prof/room double-booking errors; consecutive, window, prof-day, unplaced warnings',sev(rp.tch,'error')=='TCH_PROF_DOUBLE,TCH_ROOM_DOUBLE'&&sev(rp.tch,'warning')=='TCH_MAX_CONSECUTIVE,TCH_OUTSIDE_WINDOW,TCH_PROF_DAY,TCH_UNPLACED'&&rp.tch.stats.placed==6&&rp.tch.stats.total==7);
+ t('report: counts and publishable flag agree with items',Object.values(rp).every(r=>r.counts.errors==r.items.filter(i=>i.severity=='error').length&&r.counts.warnings==r.items.length-r.counts.errors&&r.publishable===(r.counts.errors==0))&&report('cbcs',{c:[{name:'A',cr:4,d:0,h:9}]}).publishable===true);
+ t('report: clean data -> no items',['cbcs','exam','teams','tch'].every(k=>report(k,{cbcs:{c:[{name:'A',cr:4,type:'core',d:0,h:9}],R:{target:4}},exam:{seats:[{room:101,r:0,c:0,s:{roll:'IT-1',b:'IT'}},{room:101,r:0,c:1,s:{roll:'ECE-1',b:'ECE'}}]},teams:{size:2,st:[{roll:1,name:'A',g:'F',t:0}]},tch:{lec:[{prof:'S',sub:'AI',room:1,d:0,h:9}],R:{from:9,to:17}}}[k]).items.length==0));
+ t('check() (publish gate) is a strict view of report()',Object.keys(V).every(k=>JSON.stringify(chk(k,V[k]).errors)==JSON.stringify(rp[k].items.filter(i=>i.severity=='error').map(i=>i.message))&&JSON.stringify(chk(k,V[k]).warnings)==JSON.stringify(rp[k].items.filter(i=>i.severity=='warning').map(i=>i.message))));
+ const vd=(tok,m,data)=>call('/api/validate/'+m,tok,{data});const pubN=()=>call('/api/publications/exam',A).then(r=>r.j.length);const pn0=await pubN();
+ t('validate: sign-in required',(await vd('','cbcs',V.cbcs)).s==401);
+ let vr=await vd(A,'cbcs',V.cbcs);t('validate: admin gets the report; payload matches the module contract',vr.s==200&&vr.j.counts.errors==1&&wf(vr.j)&&vr.j.publishable===false&&vr.j.module=='cbcs');
+ const ve=await vd(A,'exam',V.exam),pe=await call('/api/publish/exam',A,{data:V.exam});
+ t('validate: same hard errors the server would enforce at publish (422)',ve.j.counts.errors==2&&pe.s==422&&/broken desk/.test(pe.j.error)&&/duplicate roll IT-001/.test(pe.j.error));
+ t('validate is read-only (no publication created)',(await pubN())==pn0&&(await call('/api/pub/cbcs',A)).j===null);
+ t('validate: roles (student cbcs only, teacher teams only)',(await vd(St,'cbcs',V.cbcs)).s==200&&(await vd(St,'exam',V.exam)).s==403&&(await vd(Te,'teams',V.teams)).s==200&&(await vd(Te,'tch',V.tch)).s==403);
+ t('validate: unknown module 404; bad shapes 400 (not 500)',(await vd(A,'nope',V.cbcs)).s==404&&(await vd(A,'exam',{})).s==400&&(await vd(A,'exam',{seats:[null]})).s==400&&(await vd(A,'tch',{lec:'x'})).s==400&&(await call('/api/validate/exam',A,{})).s==400);
+ await call('/api/users',A,{u:'vrate',p:'pw12',n:'V R',r:'student',id:'ECE-011'});const vt=(await L('vrate','pw12')).token;let vl;for(let i=0;i<31;i++)vl=await vd(vt,'cbcs',V.cbcs);
+ t('validate: per-user rate limit (31st check in a minute -> 429)',vl.s==429&&(await vd(A,'cbcs',V.cbcs)).s==200);
+
+ // --- AI command parsing endpoint (no provider keys in the test env -> built-in rules tier; provider paths are covered by test-ai.js) ---
+ const pc=(tok,module,text)=>call('/api/ai/parse-command',tok,{module,text});
+ const pubsBefore=(await call('/api/publications/exam',A)).j.length;
+ t('AI parse: sign-in required',(await pc('', 'cbcs','x')).s==401);
+ let ai=await pc(A,'cbcs','Build a 20-credit timetable, avoid 8 AM labs, keep Friday afternoon free');
+ t('AI parse: proposals returned, tier regex, confirmation required',ai.s==200&&ai.j.tier=='regex'&&ai.j.provider=='built-in'&&ai.j.needsConfirmation===true&&ai.j.proposals.map(p=>p.plain).join('|')=='Target 20 credits|No labs at 8:00|Keep Fri afternoon free');
+ t('AI parse: proposals are typed rules with params',ai.j.proposals[0].type=='target_credits'&&ai.j.proposals[0].params.credits==20&&ai.j.proposals[2].params.day==4);
+ t('AI parse never publishes or changes data',(await call('/api/publications/exam',A)).j.length==pubsBefore&&(await call('/api/pub/cbcs',A)).j===null);
+ ai=await pc(A,'tch','hello there');t('AI parse: unknown intent -> empty proposals + message + example',ai.s==200&&ai.j.proposals.length==0&&!!ai.j.message&&ai.j.examples.length==1);
+ t('AI parse: student may use cbcs only',(await pc(St,'cbcs','a 18-credit plan')).s==200&&(await pc(St,'exam','seat roll IT-042')).s==403);
+ t('AI parse: teacher may use teams only',(await pc(Te,'teams','teams of five')).j.proposals[0].params.size==5&&(await pc(Te,'tch','schedule')).s==403);
+ t('AI parse: unknown module 404, empty text 400, oversize text 400',(await pc(A,'nope','x')).s==404&&(await pc(A,'cbcs','   ')).s==400&&(await pc(A,'cbcs','a'.repeat(401))).s==400&&(await call('/api/ai/parse-command',A,{module:'cbcs',text:42})).s==400);
+ const lg=(await call('/api/log',A)).j.map(x=>x.m).filter(m=>/AI command/.test(m));
+ t('AI parse audited without the command text',lg.length>0&&lg.every(m=>/AI command · \w+ · built-in$/.test(m)));
+ await call('/api/users',A,{u:'ratey',p:'pw12',n:'Rate Y',r:'student',id:'ECE-009'});const rt=(await L('ratey','pw12')).token;let last;for(let i=0;i<21;i++)last=await pc(rt,'cbcs','a 18-credit plan');
+ t('AI parse: per-user rate limit (21st command in a minute -> 429), others unaffected',last.s==429&&(await pc(A,'cbcs','a 18-credit plan')).s==200);
+ t('AI health forbidden for student -> 403',(await call('/api/ai/health',St)).s==403);
+ const ah=await call('/api/ai/health',A);t('AI health returns order & providers without secrets',ah.s==200&&Array.isArray(ah.j.order)&&!!ah.j.providers&&!JSON.stringify(ah.j).includes('apiKey'));
  srv.kill();await new Promise(r=>setTimeout(r,800));await start();
  t('data persists across restart',(await call('/api/publications/exam',A)).j.length==5);t('old token valid after restart (stateless)',(await call('/api/my',St)).s==401?false:true);
  }catch(e){console.log('ERROR',e.message);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

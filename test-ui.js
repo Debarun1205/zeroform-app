@@ -1,7 +1,7 @@
 // UI smoke test: loads the REAL pages in jsdom against the REAL server/DB and drives them. `npm run test:ui`
 const{JSDOM,VirtualConsole}=require('jsdom'),{spawn}=require('child_process'),os=require('os'),fs=require('fs'),path=require('path');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zfui-')),PORT=8457,B='http://localhost:'+PORT;
-const srv=spawn('node',['server.js'],{cwd:__dirname,env:{...process.env,PORT,DATA_DIR:dir,SESSION_SECRET:'ui'},stdio:'ignore'});
+const srv=spawn('node',['server.js'],{cwd:__dirname,env:{...process.env,PORT,DATA_DIR:dir,SESSION_SECRET:'ui',GEMINI_API_KEY:'',GROQ_API_KEY:''},stdio:'ignore'});
 let ok=0,bad=0;const t=(n,c)=>{c?ok++:bad++;console.log((c?'PASS ':'FAIL ')+n)};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const until=async(f,ms=12000)=>{const e=Date.now()+ms;while(Date.now()<e){try{if(f())return true}catch{}await sleep(100)}return false};
@@ -21,17 +21,8 @@ async function open(file,auth){const vc=new VirtualConsole();vc.on('jsdomError',
  // admin workspace: all four modules end-to-end (voice command -> solver -> publish)
  w=await open('workspace.html?m=cbcs',A);const ev=c=>w.eval(c);
  t('workspace boots',await until(()=>ev('S.cbcs&&S.cbcs.c.length')));
- w.cycleLang();t('language pill cycles EN → বাংলা',text(w,'#langBtn')=='বাংলা');w.cycleLang();w.cycleLang();
- await w.interpret('Build a 20-credit timetable, avoid 8 AM labs, keep Friday afternoon free');
- t('AI interpret renders confirmation chips + tier badge',await until(()=>/built-in/.test(text(w,'#proposals'))&&w.document.querySelectorAll('#proposals .pchip').length==3));
- w.toggleHard(0);t('confirmation chip hard/soft toggle works',text(w,'#proposals .pchip .ht')=='SOFT');
- w.dismissProposals();t('dismiss clears chips without changing state',w.document.getElementById('proposals').style.display=='none'&&ev("S.cbcs.c.filter(c=>c.d!=null).length")==0);
- await w.interpret('Build a 20-credit timetable, avoid 8 AM labs, keep Friday afternoon free');
- w.applyProposals();t('applyProposals runs solver from confirmed chips',ev("S.cbcs.c.filter(c=>c.d!=null).reduce((a,c)=>a+c.cr,0)")==20);
- w.undo();
  w.run('Build a 20-credit timetable, avoid 8 AM labs, keep Friday afternoon free');
  const cr=()=>ev("S.cbcs.c.filter(c=>c.d!=null).reduce((a,c)=>a+c.cr,0)");t('CBCS: command builds a 20-credit clash-free plan',cr()==20&&!ev("S.cbcs.c.some(c=>c.d==4&&c.h>=13)"));
- t('validation report panel renders ALL CHECKS PASS on clean CBCS',/ALL CHECKS PASS/.test(text(w,'#vr'))&&/20\/20 credits/.test(text(w,'#vr')));
  w.undo();t('undo reverts the command',cr()==0);w.run('Build a 20-credit timetable');
  await w.pub();t('CBCS published to server (v1)',(await api('/api/pub/cbcs',A.token)).version==1);
  w.go('exam');w.run('Seat IT and ECE students in alternating columns across rooms 101 to 104 and put roll IT-042 on a ground floor front row');
@@ -75,8 +66,68 @@ async function open(file,auth){const vc=new VirtualConsole();vc.on('jsdomError',
  await safe('workspace: teams','workspace.html?m=teams',A,lit('#main'));await safe('workspace: exam','workspace.html?m=exam',A,lit('#main'));
  await safe('workspace: timetable','workspace.html?m=tch',A,lit('#main'));await safe('workspace: CBCS (admin)','workspace.html?m=cbcs',A,lit('#main'));
  await safe('workspace: CBCS (student)','workspace.html',St,lit('#main'));
- {const vw=await open('workspace.html?m=exam',A);await until(()=>vw.eval('S.exam&&S.exam.seats.length'));
-  vw.eval(`S.exam.seats.push({room:101,r:0,c:0,bk:true,s:{roll:${JSON.stringify(evil)},b:'IT'}});render()`);await sleep(200);
-  t('XSS-safe: workspace: validation report panel (hostile text)',/<img/.test(text(vw,'#vr'))&&!vw.__xss&&!vw.document.querySelector('#vr img[src="x"]'))}
+
+ // --- AI command flow: propose -> confirm chips -> apply (server has no provider keys here, so the built-in-rules tier answers) ---
+ w=await open('workspace.html?m=cbcs',A);const e2=c=>w.eval(c),pr=()=>[...w.document.querySelectorAll('#prop .pc')];
+ await until(()=>e2('S.cbcs&&S.cbcs.c.length'));w.load('cbcs');const cr2=()=>e2("S.cbcs.c.filter(c=>c.d!=null).reduce((a,c)=>a+c.cr,0)");
+ w.ask('Build a 20-credit timetable, avoid 8 AM labs, keep Friday afternoon free');
+ t('AI chips: 3 proposed rules shown with plain text',await until(()=>pr().length==3)&&pr().map(b=>b.textContent).join('|')=='Target 20 credits|No labs at 8:00|Keep Fri afternoon free');
+ t('AI chips: header says which tier answered',/Interpreted by built-in rules/.test(text(w,'#prop .ph')));
+ t('AI chips: nothing changes before confirmation',cr2()==0&&e2('S.cbcs.R.avoid')==null&&e2('S.cbcs.R.free.length')==0);
+ pr()[1].click();t('AI chips: a chip can be switched off (aria-checked)',pr()[1].getAttribute('aria-checked')=='false');
+ w.document.querySelector('#papply').click();
+ t('AI chips: Apply runs only the selected rules, then arranges',cr2()==20&&e2('S.cbcs.R.avoid')==null&&e2('S.cbcs.R.free.some(f=>f.d==4&&f.p=="pm")')&&!e2("S.cbcs.c.some(c=>c.d==4&&c.h>=13)")&&pr().length==0);
+ w.undo();t('AI chips: Apply is undoable',cr2()==0);
+ w.ask('a 12-credit plan');await until(()=>pr().length==1);w.document.querySelector('#pno').click();
+ t('AI chips: Dismiss changes nothing',pr().length==0&&cr2()==0&&e2('S.cbcs.R.target')==20);
+ w.ask('a 12-credit plan');await until(()=>pr().length==1);w.go('teams');
+ t('AI chips: switching module discards pending proposals',pr().length==0&&e2('S.cbcs.R.target')==20);
+ w.go('cbcs');w.ask('banana');t('AI chips: unintelligible command -> message with an example, no chips',await until(()=>/Try:/.test(text(w,'#log')))&&pr().length==0);
+ w.go('exam');w.load('exam');w.ask('put roll IT-042 on a ground floor front row');await until(()=>pr().length==1);w.document.querySelector('#papply').click();
+ t('AI chips: exam pin applied + arranged',e2("S.exam.pin")=='IT-042'&&e2("(()=>{const x=S.exam.seats.find(x=>x.s&&x.s.roll=='IT-042');return !!x&&x.room<103&&x.r==0})()"));
+ w.go('tch');w.ask('between 9 AM and 5 PM, no more than three consecutive, Prof Sen only Monday and Tuesday');await until(()=>pr().length==3);w.document.querySelector('#papply').click();
+ t('AI chips: timetable rules applied',e2("S.tch.R.from")==9&&e2("S.tch.R.to")==17&&e2("S.tch.R.maxC")==3&&e2("JSON.stringify(S.tch.R.only.Sen)")=='[0,1]');
+ w.go('teams');w.load('teams');w.ask('Make teams of five with at least one girl each');await until(()=>pr().length==2);w.document.querySelector('#papply').click();
+ t('AI chips: teams rules applied + teams formed',e2('S.teams.size')==5&&e2('S.teams.minF')==1&&e2('S.teams.st.every(x=>x.t!=null)'));
+ const rf=w.fetch;w.go('cbcs');w.fetch=(u,o)=>/ai\/parse-command/.test(String(u))?Promise.reject(new TypeError('Failed to fetch')):rf(u,o);
+ w.ask('a 16-credit plan');t('AI chips: server unreachable -> built-in rules run on the device, visibly',await until(()=>/Offline/.test(text(w,'#log')))&&e2('S.cbcs.R.target')==16);
+ w.fetch=rf;
+
+ // --- validation report panel (server-computed; all four workflows, all severities, offline, XSS) ---
+ w=await open('workspace.html?m=cbcs',A);const e3=c=>w.eval(c),vrt=()=>w.document.querySelector('#vr').textContent,li=c=>w.document.querySelector(`#vrl li[data-code=${c}]`);
+ await until(()=>e3('S.cbcs&&S.cbcs.c.length'));w.load('cbcs');w.run('Build a 20-credit timetable');
+ t('panel: clean plan -> "No hard conflicts" with placed/total',await until(()=>/No hard conflicts/.test(vrt())&&/\d+\/10 courses placed/.test(vrt())));
+ e3("S.cbcs.c[0].d=1;S.cbcs.c[0].h=9;S.cbcs.c[1].d=1;S.cbcs.c[1].h=9");w.render();
+ t('panel: hard clash shown as Error, expanded, with fix and affected records',await until(()=>li('CBCS_SLOT_CLASH'))&&/1 error/.test(vrt())&&/publishing will be rejected/.test(vrt())&&/Error/.test(li('CBCS_SLOT_CLASH').textContent)&&/slot clash Tue 9:00/.test(li('CBCS_SLOT_CLASH').textContent)&&/Fix: /.test(li('CBCS_SLOT_CLASH').textContent)&&/Affects: /.test(li('CBCS_SLOT_CLASH').textContent)&&w.document.querySelector('#vrt').getAttribute('aria-expanded')=='true');
+ e3("S.cbcs.c[1].d=2;S.cbcs.R.target=99");w.render();
+ t('panel: soft rule shown as Warning while hard conflicts are clear',await until(()=>li('CBCS_CREDITS_TARGET'))&&li('CBCS_CREDITS_TARGET').dataset.sev=='warning'&&/Warning/.test(li('CBCS_CREDITS_TARGET').textContent)&&/No hard conflicts/.test(vrt())&&/⚠ 1 warning/.test(vrt()));
+ w.document.querySelector('#vrt').click();
+ t('panel: summary button collapses the list (aria-expanded)',w.document.querySelector('#vrt').getAttribute('aria-expanded')=='false'&&!li('CBCS_CREDITS_TARGET'));
+ w.document.querySelector('#vrt').click();
+ const rf3=w.fetch;w.fetch=(u,o)=>/validate/.test(String(u))?Promise.reject(new TypeError('Failed to fetch')):rf3(u,o);w.render();
+ t('panel: offline -> "Validation unavailable", never a green state',await until(()=>/Validation unavailable/.test(vrt()))&&!/No hard conflicts/.test(vrt()));w.fetch=rf3;
+ w.go('exam');w.load('exam');e3("S.exam.seats[0].s={roll:'IT-001',b:'IT'};S.exam.seats[0].bk=true");w.render();
+ t('panel: exam broken-desk error',await until(()=>li('EXAM_BROKEN_DESK'))&&/IT-001 assigned to a broken desk/.test(li('EXAM_BROKEN_DESK').textContent));
+ w.go('teams');w.load('teams');e3("S.teams.st.forEach(x=>x.t=0)");w.render();
+ t('panel: teams over-size error',await until(()=>li('TEAMS_OVER_SIZE'))&&/32 members \(max 4\)/.test(li('TEAMS_OVER_SIZE').textContent));
+ w.go('tch');w.load('tch');e3("S.tch.lec[1].prof=S.tch.lec[0].prof;S.tch.lec[0].d=1;S.tch.lec[0].h=9;S.tch.lec[1].d=1;S.tch.lec[1].h=9");w.render();
+ t('panel: timetable double-booking error',await until(()=>li('TCH_PROF_DOUBLE'))&&/double-booked Tue 9:00/.test(li('TCH_PROF_DOUBLE').textContent));
+ e3("S.tch.lec[0].prof=S.tch.lec[1].prof='<img src=x onerror=window.__x=1>'");w.render();
+ t('panel: XSS-safe (hostile professor name shown literally, nothing executed)',await until(()=>/<img src=x onerror/.test(vrt()))&&!w.document.querySelector('#vr img')&&!w.__x);
+ // --- Antigravity additions: language pill, HARD/SOFT chip toggle, CSV parser + Import review (CP-42/50) ---
+ w.cycleLang();t('language pill cycles EN → বাংলা',text(w,'#langBtn')=='বাংলা');w.cycleLang();w.cycleLang();
+ w.go('cbcs');w.ask('Build a 20-credit timetable');await until(()=>w.document.querySelectorAll('#prop .ht').length==1);
+ w.document.querySelector('#prop .ht').click();t('AI chip HARD/SOFT toggle flips label',text(w,'#prop .ht')=='SOFT');w.document.querySelector('#pno').click();
+ const csvOk=w.eval(`parseCSV('\\uFEFFname,credits,type\\n"AI, Intro",4,core\\n"OS ""Lab""",2,lab')`);
+ t('parseCSV handles BOM, quotes and embedded commas',csvOk.length==2&&csvOk[0].name=='AI, Intro'&&csvOk[1].name=='OS "Lab"');
+ w.openImportReview([{name:'NLP',credits:3,type:'elective',confidence:0.95,source:{hint:'p.1'}},{name:'CV',credits:3,type:'elective',confidence:0.62,source:{hint:'handwritten'}},{name:'DropMe',credits:2,type:'lab',confidence:0.91}],'courses-scan.pdf','ai');
+ t('import review renders source, confidence and auto-accepts >=90%',/courses-scan\.pdf/.test(text(w,'#import-review'))&&w.eval('importDraft.rows.filter(r=>r.accepted).length')==2);
+ w.editImportField(1,'name','Computer Vision');
+ t('import review inline edit keeps provenance and flags edited',w.eval('importDraft.rows[1].edited&&importDraft.rows[1].source.row==2&&importDraft.rows[1].original.name=="CV"')&&/edited/.test(text(w,'#import-review')));
+ w.deleteImportRow(2);const prevLen=w.eval('S.cbcs.c.length');
+ w.commitImport();t('commitImport applies reviewed rows and undo reverts',w.eval('S.cbcs.c.length')==2&&w.document.getElementById('import-review').style.display=='none');
+ w.undo();t('undo reverts committed import',w.eval('S.cbcs.c.length')==prevLen);
+ w.openImportReview([{name:'<img src=x onerror=window.__ir=1>',credits:3,type:'core',confidence:0.95}],'<img src=x onerror=window.__ir=1>','ai');await sleep(100);
+ t('import review: XSS-safe (hostile text shown literally, nothing executed)',/<img src=x onerror/.test(text(w,'#import-review'))&&!w.document.querySelector('#import-review img')&&!w.__ir);
  t('no uncaught script errors in any page',errs.length==0);if(errs.length)console.log(errs.slice(0,5));
  }catch(e){console.log('ERROR',e.stack);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

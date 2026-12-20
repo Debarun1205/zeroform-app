@@ -1,146 +1,104 @@
-// Strict runtime schema validation for AI command proposals (CP-23/35/45/46).
-const { cleanText } = require('./safety');
-
-const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-const isNum = v => typeof v === 'number' && Number.isFinite(v);
-const toInt = (v, lo, hi) => {
-  const n = Number(v);
-  if (!Number.isInteger(n) || n < lo || n > hi) return null;
-  return n;
+// Typed rule schema for AI command parsing (docs/AI_LAYER_SPEC.md). Hand-written validator, no dependencies.
+// AI output is UNTRUSTED: every field is checked here; unknown fields are dropped; unknown rule types are rejected.
+const int = (min, max) => v => {
+  const n = typeof v === 'string' && /^-?\d+$/.test(v.trim()) ? +v : v;
+  return Number.isInteger(n) && n >= min && n <= max ? n : undefined;
 };
-const cleanStr = (v, max = 60) => (typeof v === 'string' && v.trim() ? cleanText(v, max) : null);
+const oneOf = (...a) => v => (typeof v === 'string' && a.includes(v.trim().toLowerCase()) ? v.trim().toLowerCase() : undefined);
+const roll = v => { if (typeof v !== 'string') return; const r = v.trim().toUpperCase(); return /^[A-Z]{2,5}-\d{1,5}$/.test(r) ? r : undefined; };
+const person = v => { if (typeof v !== 'string') return; const s = v.trim(); return /^[\p{L}][\p{L}'.-]{0,39}$/u.test(s) ? s : undefined; };
+const dayList = v => {
+  if (!Array.isArray(v) || v.length < 1 || v.length > 5) return;
+  const d = v.map(int(0, 4));
+  return d.every(x => x !== undefined) ? [...new Set(d)].sort() : undefined;
+};
 
-const RULE_VALIDATORS = {
+// module -> ruleType -> { doc, params:{key:validator} }
+const RULES = {
   cbcs: {
-    target_credits: p => {
-      const v = toInt(p.value, 1, 40);
-      return v == null ? null : { value: v };
-    },
-    avoid_hour: p => {
-      const h = toInt(p.hour, 0, 23);
-      if (h == null) return null;
-      const out = { hour: h };
-      if (Array.isArray(p.types)) {
-        const types = p.types.filter(t => ['core', 'elective', 'lab'].includes(t));
-        if (types.length) out.types = [...new Set(types)];
-      }
-      return out;
-    },
-    free: p => {
-      const day = toInt(p.day, 0, 4);
-      const part = ['am', 'pm', 'all'].includes(p.part) ? p.part : 'all';
-      return day == null ? null : { day, part };
-    },
-    lock: p => {
-      const course = cleanStr(p.course, 80);
-      return course ? { course } : null;
-    },
-    prefer_day: p => {
-      const day = toInt(p.day, 0, 4);
-      if (day == null) return null;
-      const out = { day };
-      const course = cleanStr(p.course, 80);
-      if (course) out.course = course;
-      return out;
-    }
+    target_credits: { doc: 'total credits wanted {"credits": 1-40}', params: { credits: int(1, 40) } },
+    avoid_hour: { doc: 'no lab may start at this hour {"hour": 0-23, 24h clock}', params: { hour: int(0, 23) } },
+    free: { doc: 'keep a day (or half day) free {"day": 0-4 where 0=Mon, "part": "all"|"am"|"pm"}', params: { day: int(0, 4), part: oneOf('all', 'am', 'pm') } },
+    solve: { doc: 'just (re)build the plan, no new constraint {}', params: {} },
   },
   teams: {
-    team_size: p => {
-      const v = toInt(p.value, 2, 20);
-      return v == null ? null : { value: v };
-    },
-    min_attr: p => {
-      const attr = cleanStr(p.attr, 24);
-      const count = toInt(p.count, 0, 10);
-      return attr && count != null ? { attr: attr.toLowerCase(), count } : null;
-    },
-    skill_balance: p => ({ enabled: p.enabled !== false })
+    team_size: { doc: 'students per team {"size": 2-12}', params: { size: int(2, 12) } },
+    min_attr: { doc: 'minimum number of female students per team {"attr": "female", "count": 0-6}', params: { attr: oneOf('female'), count: int(0, 6) } },
+    solve: { doc: 'just (re)form the teams, no new constraint {}', params: {} },
   },
   exam: {
-    alternate: p => {
-      const attr = cleanStr(p.attr || 'branch', 24);
-      return attr ? { attr: attr.toLowerCase() } : null;
-    },
-    pin: p => {
-      const roll = cleanStr(p.roll, 30);
-      if (!roll) return null;
-      const zone = ['ground_front', 'ground', 'front', 'any'].includes(p.zone) ? p.zone : 'ground_front';
-      return { roll: roll.toUpperCase(), zone };
-    },
-    block_seat: p => {
-      const room = toInt(p.room, 1, 9999);
-      const row = toInt(p.row, 0, 30);
-      const col = toInt(p.col, 0, 30);
-      return room != null && row != null && col != null ? { room, row, col } : null;
-    },
-    buffer: p => {
-      const n = toInt(p.n, 0, 5);
-      return n == null ? null : { n };
-    }
+    pin: { doc: 'seat one candidate on a ground-floor front row {"roll": "PSD-1"}', params: { roll } },
+    solve: { doc: 'just (re)build the seating, no new constraint {}', params: {} },
   },
   tch: {
-    window: p => {
-      const from = toInt(p.from, 0, 23);
-      const to = toInt(p.to, 1, 24);
-      return from != null && to != null && to > from ? { from, to } : null;
-    },
-    max_consecutive: p => {
-      const v = toInt(p.value, 1, 10);
-      return v == null ? null : { value: v };
-    },
-    only_days: p => {
-      const prof = cleanStr(p.prof, 40);
-      if (!prof || !Array.isArray(p.days)) return null;
-      const days = [...new Set(p.days.map(d => toInt(d, 0, 4)).filter(d => d != null))];
-      return days.length ? { prof, days } : null;
-    },
-    move: p => {
-      const lecture = cleanStr(p.lecture, 80);
-      if (!lecture) return null;
-      const out = { lecture };
-      if (p.to && typeof p.to === 'object') {
-        const day = toInt(p.to.day, 0, 4);
-        const hour = toInt(p.to.hour, 0, 23);
-        if (day != null && hour != null) out.to = { day, hour };
-      }
-      return out;
-    }
+    window: { doc: 'working hours window {"from": 0-23, "to": 1-24, 24h clock, from<to}', params: { from: int(0, 23), to: int(1, 24) } },
+    max_consecutive: { doc: 'max lectures in a row {"n": 1-8}', params: { n: int(1, 8) } },
+    only_days: { doc: 'a professor teaches only on these days {"prof": "PROFA", "days": [0-4 where 0=Mon]}', params: { prof: person, days: dayList } },
+    solve: { doc: 'just (re)build the timetable, no new constraint {}', params: {} },
+  },
+};
+const MAX_PROPOSALS = 8;
+const DAYN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+
+function cleanRule(module, p, ctx, where = 'rule') {
+  const R = RULES[module];
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return { error: `${where} must be an object` };
+  const spec = typeof p.type === 'string' && Object.prototype.hasOwnProperty.call(R, p.type) ? R[p.type] : null;
+  if (!spec) return { error: `${where}.type "${String(p.type).slice(0, 30)}" is not allowed for ${module}; allowed: ${Object.keys(R).join(', ')}` };
+  const src = p.params && typeof p.params === 'object' && !Array.isArray(p.params) ? p.params : {};
+  const params = {};
+  for (const [k, fn] of Object.entries(spec.params)) {
+    const v = fn(src[k]);
+    if (v === undefined) return { error: `${where}.params.${k} is missing or invalid` };
+    params[k] = v;
   }
+  if (p.type === 'window' && params.from >= params.to) return { error: `${where}: "from" must be before "to"` };
+  if (ctx) { // values the model could only know from the user's own text — anything else is invented
+    if (p.type === 'pin' && ctx.rolls && !ctx.rolls.has(params.roll)) return { error: `${where}.params.roll is not a roll number from the user's text` };
+    if (p.type === 'only_days' && ctx.profs && !ctx.profs.has(params.prof.toLowerCase())) return { error: `${where}.params.prof is not a professor named in the user's text` };
+  }
+  const conf = Number(p.confidence);
+  return { rule: { type: p.type, params, hard: typeof p.hard === 'boolean' ? p.hard : true, confidence: Number.isFinite(conf) ? Math.min(1, Math.max(0, conf)) : 0.5 } };
+}
+
+function validateProposals(module, obj, ctx) {
+  if (!RULES[module]) return { ok: false, errors: ['unknown module'] };
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ok: false, errors: ['reply must be a JSON object like {"proposals":[...]}'] };
+  if (!Array.isArray(obj.proposals)) return { ok: false, errors: ['"proposals" must be an array (empty if nothing was understood)'] };
+  if (obj.proposals.length > MAX_PROPOSALS) return { ok: false, errors: [`at most ${MAX_PROPOSALS} proposals`] };
+  const errors = [], seen = new Set(), proposals = [];
+  obj.proposals.forEach((p, i) => {
+    const r = cleanRule(module, p, ctx, `proposals[${i}]`);
+    if (r.error) return errors.push(r.error);
+    const key = r.rule.type + JSON.stringify(r.rule.params);
+    if (!seen.has(key)) { seen.add(key); proposals.push({ ...r.rule, plain: describe(r.rule) }); }
+  });
+  if (errors.length) return { ok: false, errors };
+  return { ok: true, errors: [], value: { proposals, message: typeof obj.message === 'string' ? obj.message.slice(0, 200) : '' } };
+}
+
+// Human text is generated from the VALIDATED params (never from model prose), so what the chip says is what gets applied.
+function describe({ type, params: p }) {
+  switch (type) {
+    case 'target_credits': return `Target ${p.credits} credits`;
+    case 'avoid_hour': return `No labs at ${p.hour}:00`;
+    case 'free': return `Keep ${DAYN[p.day]} ${p.part === 'all' ? 'free all day' : p.part === 'am' ? 'morning free' : 'afternoon free'}`;
+    case 'team_size': return `Teams of ${p.size}`;
+    case 'min_attr': return `At least ${p.count} female per team`;
+    case 'pin': return `Seat ${p.roll} on a ground-floor front row`;
+    case 'window': return `Lectures only between ${p.from}:00 and ${p.to}:00`;
+    case 'max_consecutive': return `At most ${p.n} consecutive lectures`;
+    case 'only_days': return `Prof. ${p.prof} teaches only ${p.days.map(d => DAYN[d]).join(', ')}`;
+    case 'solve': return 'Re-run the arrangement';
+    default: return type;
+  }
+}
+
+const EXAMPLES = {
+  cbcs: ['Build a 20-credit timetable, avoid 8 AM labs, keep Friday afternoon free'],
+  teams: ['Make teams of four with at least one girl each'],
+  exam: ['Seat IT and ECE students alternately and put roll IT-042 on a ground floor front row'],
+  tch: ['Schedule between 9 AM and 5 PM, no more than three consecutive lectures, Prof Sen only Monday and Tuesday'],
 };
 
-function allowedRuleTypes(mod) {
-  return Object.keys(RULE_VALIDATORS[mod] || {});
-}
-
-function validateProposals(mod, raw) {
-  const validators = RULE_VALIDATORS[mod];
-  if (!validators) return { proposals: [], dropped: 0, error: 'Unknown module' };
-  const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.proposals) ? raw.proposals : null);
-  if (!list) return { proposals: [], dropped: 0, error: 'Expected proposals array' };
-
-  const proposals = [];
-  let dropped = 0;
-  for (const item of list.slice(0, 20)) {
-    if (!item || typeof item !== 'object' || !item.rule || typeof item.rule !== 'object') {
-      dropped++;
-      continue;
-    }
-    const type = String(item.rule.type || '').trim();
-    const fn = validators[type];
-    if (!fn) { dropped++; continue; }
-    const params = fn(item.rule.params && typeof item.rule.params === 'object' ? item.rule.params : {});
-    if (!params) { dropped++; continue; }
-    const hard = typeof item.hard === 'boolean' ? item.hard : true;
-    const confidence = isNum(item.confidence) ? clamp(item.confidence, 0, 1) : 0.7;
-    const plain = cleanStr(item.plain, 180) || type.replace(/_/g, ' ');
-    proposals.push({
-      rule: { type, params },
-      hard,
-      confidence: Math.round(confidence * 100) / 100,
-      plain
-    });
-  }
-  return { proposals, dropped };
-}
-
-module.exports = { RULE_VALIDATORS, allowedRuleTypes, validateProposals };
+module.exports = { RULES, cleanRule, validateProposals, describe, EXAMPLES, MAX_PROPOSALS };
