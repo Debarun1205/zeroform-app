@@ -14,6 +14,27 @@
   --shadow-lg:0 22px 54px rgba(11,27,58,.18);
   --t:150ms cubic-bezier(.2,.6,.3,1);
 }
+[data-theme="dark"]{
+  --ink:#e8eefc;--ink2:#c5d3f0;--muted:#8fa3c9;
+  --line:#2a3a5c;--line-soft:#1e2c4a;
+  --canvas:#0a1224;--surface:#111d36;--surface-alt:#162544;
+  --cyan-soft:#10384e;--cyan-d:#22c3e6;--cyan-dd:#4ad4f2;
+  --ok-bg:#0d3326;--bad-bg:#3b141d;--warn-bg:#38260c;
+  --shadow-sm:0 1px 3px rgba(0,0,0,.35);--shadow:0 8px 26px rgba(0,0,0,.45);
+}
+.toast-box{position:fixed;bottom:18px;right:18px;z-index:80;display:grid;gap:8px;max-width:340px;pointer-events:none}
+.toast{background:var(--navy);color:#fff;border-left:4px solid var(--cyan);padding:10px 14px;border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.35);font-size:13.5px;pointer-events:auto;animation:zfIn .16s ease-out}
+.toast.ok{border-left-color:#3ddc97}.toast.bad{border-left-color:#ff5d6c}
+@keyframes zfIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.zf-modal-bg{position:fixed;inset:0;background:rgba(4,10,24,.68);backdrop-filter:blur(4px);display:none;place-items:center;z-index:70;padding:16px}
+.zf-modal-bg.open{display:grid}
+.zf-modal{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:24px;width:min(480px,100%);box-shadow:var(--shadow-lg)}
+.zf-modal h3{margin:0 0 8px;color:var(--ink);font-size:19px}
+.zf-modal .m-opts{display:grid;gap:10px;margin:14px 0}
+.zf-modal .m-opt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:var(--surface-alt);color:var(--ink);cursor:pointer;text-align:left;width:100%;font-weight:600}
+.zf-modal .m-opt:hover{border-color:var(--cyan);background:var(--cyan-soft)}
+.zf-modal .m-opt small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.zf-modal .m-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;color:var(--ink);background:var(--canvas);-webkit-font-smoothing:antialiased}

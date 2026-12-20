@@ -135,5 +135,21 @@ async function open(file,auth){const vc=new VirtualConsole();vc.on('jsdomError',
  w.undo();t('undo reverts committed import',w.eval('S.cbcs.c.length')==prevLen);
  w.openImportReview([{name:'<img src=x onerror=window.__ir=1>',credits:3,type:'core',confidence:0.95}],'<img src=x onerror=window.__ir=1>','ai');await sleep(100);
  t('import review: XSS-safe (hostile text shown literally, nothing executed)',/<img src=x onerror/.test(text(w,'#import-review'))&&!w.document.querySelector('#import-review img')&&!w.__ir);
+ // --- Track A4 + UX polish: redo, keyboard move, theme toggle, onboarding, export modal, dashboard search ---
+ w.go('cbcs');w.load('cbcs');w.run('Build a 20-credit timetable');
+ const crBeforeUndo=w.eval('S.cbcs.c.filter(c=>c.d!=null).reduce((a,c)=>a+c.cr,0)');
+ w.undo();t('redo: undo clears then redo restores CBCS plan',w.eval('S.cbcs.c.filter(c=>c.d!=null).length')==0&&(w.redo(),w.eval('S.cbcs.c.filter(c=>c.d!=null).reduce((a,c)=>a+c.cr,0)')==crBeforeUndo));
+ const firstCard=w.document.querySelector('.tray .card');
+ if(firstCard){const cid=firstCard.dataset.cid;firstCard.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  t('a11y keyboard: Enter picks up card (.sel)',w.eval('kbPick')===cid);
+  const freeCell=[...w.document.querySelectorAll('table.g td')].find(td=>!td.querySelector('.card'));freeCell.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  t('a11y keyboard: Enter on target slot drops card',w.eval(`S.cbcs.c.find(c=>c.id=='${cid}').d!=null`)&&w.eval('kbPick')===null)}
+ else t('a11y keyboard: Enter picks up card (.sel)',false);
+ w.eval('ZF.toggleTheme()');t('theme toggle switches to dark mode',w.document.documentElement.getAttribute('data-theme')=='dark');w.eval('ZF.toggleTheme()');
+ w.eval('ZF.tour(true)');t('onboarding modal opens via ZF.tour(true)',w.document.getElementById('zf-tour').classList.contains('open'));w.document.getElementById('zf-tour-ok').click();
+ w.openExport();t('export modal offers PDF, Excel, CSV, ICS & AI Summary',/PDF/.test(text(w,'#exp-modal'))&&/Excel/.test(text(w,'#exp-modal'))&&/CSV/.test(text(w,'#exp-modal'))&&/\.ics/.test(text(w,'#exp-modal'))&&/Summary/.test(text(w,'#exp-modal')));w.closeExport();
+ const aw=await open('admin.html',A);await until(()=>/teacher/.test(text(aw,'#users')));
+ aw.eval("ZF.filterRows('teacher','#users tr')");
+ t('admin dashboard search bar filters user rows',aw.document.querySelectorAll('#users tr').length>1&&[...aw.document.querySelectorAll('#users tr')].slice(1).some(r=>r.style.display=='none'));
  t('no uncaught script errors in any page',errs.length==0);if(errs.length)console.log(errs.slice(0,5));
  }catch(e){console.log('ERROR',e.stack);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

@@ -61,4 +61,19 @@ table.g{min-width:580px}
   .pods{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
   #vr,#prop,#import-review{margin-left:10px;margin-right:10px}
 }
-@media print{#proposals,#vr,#import-review{display:none}}
+@media print{#proposals,#vr,#import-review,.zf-modal-bg,.toast-box{display:none!important}}
+/* Dark theme overrides for workspace */
+[data-theme="dark"] body{background:var(--canvas);color:var(--ink)}
+[data-theme="dark"] #log,[data-theme="dark"] #vr,[data-theme="dark"] #import-review,[data-theme="dark"] #prop{background:var(--surface);color:var(--ink);border-color:var(--line)}
+[data-theme="dark"] .tray{background:var(--surface);border-color:var(--line)}
+[data-theme="dark"] .card{background:var(--surface-alt);color:var(--ink);border-color:var(--line)}
+[data-theme="dark"] .card.lock{background:#11362a}
+[data-theme="dark"] .g th,[data-theme="dark"] .g td{border-color:var(--line);background:var(--surface)}
+[data-theme="dark"] .g th{background:var(--surface-alt);color:var(--muted)}
+[data-theme="dark"] .pod,[data-theme="dark"] .room{background:var(--surface);border-color:var(--line)}
+[data-theme="dark"] .seat.e{background:var(--surface-alt)}
+[data-theme="dark"] #import-review th{background:var(--surface-alt)}
+[data-theme="dark"] #import-review td input[type=text]{background:var(--surface-alt);color:var(--ink);border-color:var(--line)}
+[data-theme="dark"] .card.sel{background:#10384e;outline-color:var(--cyan)}
+[data-theme="dark"] .tm-clr{background:var(--surface-alt)}
+[data-theme="dark"] #chips button{background:var(--surface);color:var(--cyan);border-color:var(--cyan)}

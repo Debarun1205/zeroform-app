@@ -35,7 +35,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-15](spec/max-checkpoints/checkpoints/CP-15_workspace-creation-flow.md) | Workspace creation flow | ⬜ | No workspace/project concept; four fixed modules |
 | [CP-16](spec/max-checkpoints/checkpoints/CP-16_shared-workspace-layout.md) | Shared workspace layout | 🟡 | Single workspace page with module tabs |
 | [CP-17](spec/max-checkpoints/checkpoints/CP-17_responsive-and-mobile-layout.md) | Responsive and mobile layout | 🟡 | Public site responsive; workspace/portals not tested on mobile |
-| [CP-18](spec/max-checkpoints/checkpoints/CP-18_accessibility-baseline.md) | Accessibility baseline | ⬜ | Skip link/focus rings on public pages only; workspace keyboard move not built |
+| [CP-18](spec/max-checkpoints/checkpoints/CP-18_accessibility-baseline.md) | Accessibility baseline | 🟡 | Keyboard card pick-up/drop (`Tab`/`Enter`/`Esc`), `aria-live`, focus rings, skip links |
 | [CP-19](spec/max-checkpoints/checkpoints/CP-19_frontend-state-management.md) | Frontend state management | 🟡 | Global S object in workspace.html |
 | [CP-20](spec/max-checkpoints/checkpoints/CP-20_frontend-error-loading-and-empty-states.md) | Frontend error, loading and empty states | 🟡 | Some error text; no systematic loading/empty/error states |
 
@@ -112,8 +112,8 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-67](spec/max-checkpoints/checkpoints/CP-67_student-arrangement-workflow-end-to-end.md) | Student arrangement workflow end-to-end | 🟡 | Works end-to-end in demo |
 | [CP-68](spec/max-checkpoints/checkpoints/CP-68_teacher-schedule-workflow-end-to-end.md) | Teacher schedule workflow end-to-end | 🟡 | Works end-to-end in demo |
 | [CP-69](spec/max-checkpoints/checkpoints/CP-69_unified-result-canvas.md) | Unified result canvas | 🟡 | One workspace, 4 tabs; needs redesign |
-| [CP-70](spec/max-checkpoints/checkpoints/CP-70_undo-redo-and-change-history.md) | Undo, redo and change history | 🟡 | Undo only (no redo); version history exists |
-| [CP-71](spec/max-checkpoints/checkpoints/CP-71_print-and-export-experience.md) | Print and export experience | 🟡 | Print windows, .ics (CBCS only) |
+| [CP-70](spec/max-checkpoints/checkpoints/CP-70_undo-redo-and-change-history.md) | Undo, redo and change history | ✅ | Undo + Redo buttons & shortcuts (`Ctrl+Z`/`Ctrl+Y`/`Ctrl+Shift+Z`) + versioned history |
+| [CP-71](spec/max-checkpoints/checkpoints/CP-71_print-and-export-experience.md) | Print and export experience | ✅ | Export modal: PDF/Print, Excel (`.xls`), CSV (`.csv`), Calendar (`.ics`), AI Smart Summary |
 
 ## PHASE 08 — SECURITY, PRIVACY & RELIABILITY
 
@@ -144,7 +144,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-89](spec/max-checkpoints/checkpoints/CP-89_user-documentation-and-handover.md) | User documentation and handover | 🟡 | README/DEPLOY/AGENTS/HANDOFF exist; no end-user guide |
 | [CP-90](spec/max-checkpoints/checkpoints/CP-90_final-approval-git-and-deployment-gate.md) | Final approval, Git and deployment gate | ⬜ | Gate not executed |
 
-**Tally:** ✅ 11 · 🟡 57 · ⬜ 23 (total 91).
+**Tally:** ✅ 13 · 🟡 56 · ⬜ 22 (total 91).
 
 ## Earlier package: functional requirements (docs/spec/production-docs)
 | FR | Requirement | Status |

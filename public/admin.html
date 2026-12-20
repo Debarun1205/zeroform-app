@@ -1,5 +1,6 @@
 <!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Admin · ZeroForm AI</title><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/tokens.css"><link rel=stylesheet href=portal.css></head><body>
-<main><div class=c><h3>Workspaces</h3><div class=g4 id=mods></div><p class=m>Build in a workspace, then press 📢 Publish — students and teachers see it instantly.</p></div>
+<main><div class=dsearch role=search><span aria-hidden=true>🔎</span><input id=ds placeholder="Search dashboard (users, requests, activity, versions)…" oninput="ZF.filterRows(this.value,'#reqs tr,#users tr,#log tr,#hist tr')" aria-label="Search dashboard"><button type=button onclick="ds.value='';ZF.filterRows('','#reqs tr,#users tr,#log tr,#hist tr')">Clear</button></div>
+<div class=c><h3>Workspaces</h3><div class=g4 id=mods></div><p class=m>Build in a workspace, then press 📢 Publish — students and teachers see it instantly.</p></div>
 <div class=g4 id=stats></div>
 <div class=c><h3>Version history</h3><div class=g4 id=hist></div><p class=m>Every publish is kept forever. Open a version in the workspace, or restore it as the newest version.</p></div>
 <div class=c><h3>Lookup</h3><input id=qq placeholder="roll, e.g. IT-042"> <button onclick=find()>Find</button> <input id=rm placeholder="room" size=6> <button onclick=room()>Room list</button><p id=qr class=m></p></div>

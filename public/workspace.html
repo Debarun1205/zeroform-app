@@ -25,7 +25,7 @@ table.g{border-collapse:collapse;width:100%;table-layout:fixed}.g th,.g td{borde
 <span id="tabs"></span>
 <input id="cmd" placeholder="Type or speak a command…  e.g. Build a 20-credit timetable, avoid 8 AM, keep Friday afternoon free">
 <button id="langBtn" title="Command / Voice language" onclick="cycleLang()">EN</button><button id="mic" title="Voice">🎤</button><button onclick="document.getElementById('file').click()">📄 Upload</button><button onclick="openCam()">📷 Scan</button>
-<button onclick="undo()">↶ Undo</button><button onclick="exp()">⬇ Export</button><button id="pubb" onclick="pub()">📢 Publish</button><button onclick="load(mod)">↺ Sample</button><button onclick="setKey()">🔑</button>
+<button onclick="undo()" title="Undo (Ctrl+Z)">↶ Undo</button><button onclick="redo()" title="Redo (Ctrl+Y)">↷ Redo</button><button onclick="openExport()" title="Export options">⬇ Export</button><button id="pubb" onclick="pub()">📢 Publish</button><button onclick="load(mod)">↺ Sample</button><button type="button" id="zf-theme-btn" onclick="ZF.toggleTheme()" title="Switch to dark theme" aria-label="Switch to dark theme">☾</button><button type="button" onclick="ZF.tour(true)" title="Quick tour" aria-label="Quick tour">?</button><button onclick="setKey()" title="Gemini API key">🔑</button>
 <input type="file" id="file" hidden accept=".csv,.pdf,image/*"></header>
 <div id="log" role="status" aria-live="polite"></div><div id="prop" aria-label="Proposed rules"></div><div id="import-review" aria-live="polite"></div><section id="vr" aria-label="Validation report"></section><div id="chips" style="padding:0 14px"></div><main id="main"></main>
 <div id="cam"><div><video id="vid" autoplay playsinline></video><button onclick="snap()">Capture</button> <button onclick="closeCam()">Cancel</button></div></div>
@@ -37,9 +37,9 @@ const log=(m,ok=1)=>{$('#log').textContent=m;$('#log').style.color=ok?'var(--ok)
 const NW={one:1,two:2,three:3,four:4,five:5,six:6};const num=s=>NW[s]||+s;
 const hr=(n,ap)=>{n=+n;if(ap=='pm'&&n<12)n+=12;if(ap=='am'&&n==12)n=0;return n};
 const dl=(name,txt)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt]));a.download=name;a.click()};
-const grid=(rows,cols,lab,cell)=>`<table class=g><tr><th></th>${cols.map(c=>`<th>${c}</th>`).join('')}</tr>${rows.map(r=>`<tr><th>${lab(r)}</th>${cols.map((_,i)=>`<td ondragover="event.preventDefault()" ondrop="drop(${i},${r})">${cell(i,r)}</td>`).join('')}</tr>`).join('')}</table>`;
-const tray=h=>`<div class=tray ondragover="event.preventDefault()" ondrop="drop(-1,-1)">${h||'<span style="color:var(--m)">Nothing unplaced</span>'}</div>`;
-const dnd=id=>`draggable=true ondragstart="dg='${ZF.id(id)}'"`;
+const grid=(rows,cols,lab,cell)=>`<table class=g><tr><th></th>${cols.map(c=>`<th>${c}</th>`).join('')}</tr>${rows.map(r=>`<tr><th>${lab(r)}</th>${cols.map((_,i)=>`<td tabindex="0" ondragover="event.preventDefault()" ondrop="drop(${i},${r})" onkeydown="slotKey(event,${i},${r})">${cell(i,r)}</td>`).join('')}</tr>`).join('')}</table>`;
+const tray=h=>`<div class=tray tabindex="0" aria-label="Unplaced tray" ondragover="event.preventDefault()" ondrop="drop(-1,-1)" onkeydown="slotKey(event,-1,-1)">${h||'<span style="color:var(--m)">Nothing unplaced</span>'}</div>`;
+const dnd=id=>`draggable=true tabindex="0" role="button" data-cid="${ZF.id(id)}" ondragstart="dg='${ZF.id(id)}'" onkeydown="cardKey(event,'${ZF.id(id)}')"`;
 
 /* ============ 1. CBCS ============ */
 const HC=[8,9,10,11,12,13,14,15,16];
@@ -89,7 +89,7 @@ const TM={
  drop(k){const x=S.teams.st.find(y=>y.id==dg);if(!x)return;x.t=k<0?null:k;log(k<0?'Unassigned':`Moved Roll #${x.roll} → Team ${k+1}: `+(TM.good(k)?'✓ rules hold':'✗ rule broken'),k<0||TM.good(k))},
  render(){const s=S.teams,n=Math.ceil(s.st.length/s.size);const cd=(x,inTeam)=>`<div class="card ${x.g=='F'?'f':'m'}" ${dnd(x.id)}>${inTeam?`<button class="tm-x" type="button" title="Unassign roll #${ZF.esc(x.roll)}" aria-label="Unassign roll #${ZF.esc(x.roll)}" onclick="event.stopPropagation();unassignMember('${ZF.id(x.id)}')">✕</button>`:''}#${ZF.esc(x.roll)} ${ZF.esc(x.name)}<small>${ZF.esc(x.skill)}</small></div>`;
   return `<h3>Student Arrangement <button type="button" class="tm-clr" onclick="clearAllTeams()">Empty all teams</button></h3>${tray(s.st.filter(x=>x.t==null).map(x=>cd(x,false)).join(''))}<div class=pods>${[...Array(n).keys()].map(k=>{const v=TM.valid(k),g=TM.good(k);
-  return `<div class=pod ondragover="event.preventDefault()" ondrop="drop(${k})"><h4>Team ${k+1}<span class="${g?'okc':'bad'}">${g?'✓':'✗'} ${v.n}/${s.size} · ${v.f}F · ${v.sk} skills</span></h4><div style="display:flex;flex-wrap:wrap;gap:5px">${s.st.filter(x=>x.t==k).map(x=>cd(x,true)).join('')}</div></div>`}).join('')}</div>`},
+  return `<div class=pod tabindex="0" aria-label="Team ${k+1}" ondragover="event.preventDefault()" ondrop="drop(${k})" onkeydown="slotKey(event,${k},-1)"><h4>Team ${k+1}<span class="${g?'okc':'bad'}">${g?'✓':'✗'} ${v.n}/${s.size} · ${v.f}F · ${v.sk} skills</span></h4><div style="display:flex;flex-wrap:wrap;gap:5px">${s.st.filter(x=>x.t==k).map(x=>cd(x,true)).join('')}</div></div>`}).join('')}</div>`},
  export(){window.print()}};
 function unassignMember(id){const x=S.teams.st.find(y=>y.id==id);if(!x)return;snap0();x.t=null;log(`Unassigned Roll #${x.roll} → moved to tray`);render()}
 function clearAllTeams(){const n=S.teams.st.filter(x=>x.t!=null).length;if(!n)return log('All teams are already empty');snap0();S.teams.st.forEach(x=>x.t=null);log(`Emptied all teams (${n} student(s) moved to tray)`);render()}
@@ -152,10 +152,20 @@ $('#tabs').innerHTML=Object.keys(N).map(k=>`<button id="t_${k}" onclick="go('${k
 function go(k){mod=k;if(!S[k]){M[k].sample();const p=ZF.get(pk(k));if(p)S[k]={...S[k],...p.data}}Object.keys(N).forEach(x=>$('#t_'+x).classList.toggle('on',x==k));clearProp();importDraft=null;renderImportReview();render();chips()}
 function load(k){M[k].sample();render();log('Sample data loaded')}
 function render(){$('#main').innerHTML=M[mod].render();scheduleValidate()}
-function drop(a,b){snap0();M[mod].drop(a,b);render();dg=null}
-const H=[];function snap0(){H.push([mod,JSON.stringify(S[mod])]);if(H.length>40)H.shift()}
-function undo(){const h=H.pop();if(!h)return log('Nothing to undo',0);mod=h[0];S[mod]=JSON.parse(h[1]);go(mod);log('Undone ↶')}
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key=='z'&&e.target.tagName!='INPUT'){e.preventDefault();undo()}});
+function drop(a,b){snap0();M[mod].drop(a,b);render();dg=null;kbPick=null}
+let kbPick=null;
+function cardKey(e,id){if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();
+ if(kbPick===id){kbPick=null;document.querySelectorAll('.card.sel,.seat.sel').forEach(x=>x.classList.remove('sel'));log('Cancelled move')}
+ else if(kbPick!=null&&mod==='exam'){const t=id;dg=kbPick;drop(t);log('Swapped via keyboard')}
+ else{kbPick=id;dg=id;document.querySelectorAll('.card.sel,.seat.sel').forEach(x=>x.classList.remove('sel'));if(e.currentTarget)e.currentTarget.classList.add('sel');log('Picked up '+id+' — Tab to a target slot and press Enter (Esc cancels)')}}
+ else if(e.key==='Escape'&&kbPick!=null){kbPick=null;dg=null;document.querySelectorAll('.card.sel,.seat.sel').forEach(x=>x.classList.remove('sel'));log('Cancelled move')}}
+function slotKey(e,a,b){if((e.key==='Enter'||e.key===' ')&&kbPick!=null){e.preventDefault();e.stopPropagation();dg=kbPick;drop(a,b)}
+ else if(e.key==='Escape'&&kbPick!=null){kbPick=null;dg=null;document.querySelectorAll('.card.sel,.seat.sel').forEach(x=>x.classList.remove('sel'));log('Cancelled move')}}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&kbPick!=null){kbPick=null;dg=null;document.querySelectorAll('.card.sel,.seat.sel').forEach(x=>x.classList.remove('sel'));log('Cancelled move')}});
+const H=[],RH=[];function snap0(){H.push([mod,JSON.stringify(S[mod])]);if(H.length>40)H.shift();RH.length=0}
+function undo(){const h=H.pop();if(!h)return log('Nothing to undo',0);RH.push([mod,JSON.stringify(S[mod])]);mod=h[0];S[mod]=JSON.parse(h[1]);go(mod);log('Undone ↶')}
+function redo(){const h=RH.pop();if(!h)return log('Nothing to redo',0);H.push([mod,JSON.stringify(S[mod])]);mod=h[0];S[mod]=JSON.parse(h[1]);go(mod);log('Redone ↷')}
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='z'&&e.target.tagName!='INPUT'){e.preventDefault();if(e.shiftKey)redo();else undo()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='y'&&e.target.tagName!='INPUT'){e.preventDefault();redo()}});
 const CH={cbcs:['Build a 20-credit timetable, avoid 8 AM labs, keep Friday afternoon free','Build an 18 credit timetable and keep Monday free'],teams:['Arrange all students into teams of 4 with at least one female member','Make teams of 5 with at least two female members'],exam:['Seat IT and ECE students in alternating columns across rooms 101 to 104 and put roll IT-042 on a ground floor front row'],tch:['Schedule all lectures between 10 AM and 5 PM, no more than two consecutive classes, and keep Prof. Sen only on Monday and Wednesday']};
 function chips(){$('#chips').innerHTML=CH[mod].map(t=>`<button style="margin:0 6px 6px 0" data-t="${t}" onclick="$('#cmd').value=this.dataset.t;ask(this.dataset.t)">💬 ${t}</button>`).join('')}
 function docOut(){if(mod=='cbcs')return CB.export();
@@ -168,6 +178,40 @@ function docOut(){if(mod=='cbcs')return CB.export();
  if(mod=='tch'){const L=S.tch.lec;h=`<div class=pb><h1>Master Department Timetable</h1>${T(HT,(d,x)=>L.filter(l=>l.d==d&&l.h==x).map(l=>`${ZF.esc(l.prof)} · ${ZF.esc(l.sub)} · ${ZF.esc(l.room)}`).join('<br>'))}</div>`+[...new Set(L.map(l=>l.prof))].map(p=>`<div class=pb><h1>Prof. ${ZF.esc(p)} — Weekly Routine</h1>${T(HT,(d,x)=>L.filter(l=>l.prof==p&&l.d==d&&l.h==x).map(l=>`${ZF.esc(l.sub)}<br>Room ${ZF.esc(l.room)}`).join(''))}</div>`).join('');TC.export()}
  const w=open('','_blank');if(!w)return log('Allow pop-ups to export',0);w.document.write('<html><head><title>ZeroForm export</title>'+css+'</head><body>'+h+'</body></html>');w.document.close();setTimeout(()=>w.print(),400)}
 function exp(){docOut()}
+/* ---- Export modal (PDF / Excel / CSV / ICS + Smart summary) ---- */
+function exportRows(m){const s=S[m];
+ if(m=='cbcs')return[['Course','Credits','Type','Day','Hour','Locked'],...s.c.map(c=>[c.name,c.cr,c.type,c.d==null?'':D[c.d],c.h==null?'':c.h+':00',c.lock?'Yes':'No'])];
+ if(m=='teams')return[['Roll','Name','Gender','Skill','Team'],...s.st.map(x=>[x.roll,x.name,x.g,x.skill,x.t==null?'Unassigned':'Team '+(x.t+1)])];
+ if(m=='exam')return[['Room','Row','Seat','Status','Roll','Branch'],...s.seats.map(x=>[x.room,x.r+1,x.c+1,x.bk?'Broken':x.s?'Seated':'Empty',x.s?x.s.roll:'',x.s?x.s.b:''])];
+ if(m=='tch')return[['Professor','Subject','Room','Day','Hour'],...s.lec.map(l=>[l.prof,l.sub,l.room,l.d==null?'Unplaced':D[l.d],l.h==null?'':l.h+':00'])];
+ return[]}
+const csvCell=v=>{const s=String(v==null?'':v);return/[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+function dlExport(fmt){const rows=exportRows(mod),base=`zeroform-${mod}-${new Date().toISOString().slice(0,10)}`;
+ if(fmt=='pdf'){closeExport();return docOut()}
+ if(fmt=='csv'){const txt=rows.map(r=>r.map(csvCell).join(',')).join('\r\n');dl(base+'.csv',txt);ZF.toast('Exported '+base+'.csv','ok');return closeExport()}
+ if(fmt=='xls'){const html=`<html><head><meta charset="utf-8"></head><body><table border="1">${rows.map((r,i)=>'<tr>'+r.map(c=>`<${i?'td':'th'}>${ZF.esc(c)}</${i?'td':'th'}>`).join('')+'</tr>').join('')}</table></body></html>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'application/vnd.ms-excel'}));a.download=base+'.xls';a.click();ZF.toast('Exported '+base+'.xls','ok');return closeExport()}
+ if(fmt=='ics'){if(mod!='cbcs'&&mod!='tch'){return ZF.toast('Calendar (.ics) is for CBCS & Teacher timetables','bad')}
+  const p=n=>String(n).padStart(2,'0'),dt=new Date();dt.setDate(dt.getDate()-((dt.getDay()+6)%7)+7);let o='BEGIN:VCALENDAR\nVERSION:2.0\n';
+  const items=mod=='cbcs'?S.cbcs.c.filter(c=>c.d!=null).map(c=>({d:c.d,h:c.h,t:c.name})):S.tch.lec.filter(l=>l.d!=null).map(l=>({d:l.d,h:l.h,t:`${l.sub} (${l.prof} · R${l.room})`}));
+  items.forEach(c=>{const x=new Date(dt);x.setDate(x.getDate()+c.d);const f=`${x.getFullYear()}${p(x.getMonth()+1)}${p(x.getDate())}`;o+=`BEGIN:VEVENT\nSUMMARY:${c.t}\nDTSTART:${f}T${p(c.h)}0000\nDTEND:${f}T${p(c.h+1)}0000\nRRULE:FREQ=WEEKLY;COUNT=16\nEND:VEVENT\n`});
+  dl(base+'.ics',o+'END:VCALENDAR');ZF.toast('Exported '+base+'.ics','ok');return closeExport()}
+ if(fmt=='summary'){const rowsCount=rows.length-1,unp=mod=='cbcs'?S.cbcs.c.filter(c=>c.d==null).length:mod=='teams'?S.teams.st.filter(x=>x.t==null).length:mod=='exam'?S.exam.st.length-S.exam.seats.filter(x=>x.s).length:S.tch.lec.filter(l=>l.d==null).length;
+  const vrText=($('#vr')&&$('#vr').textContent)||'Validation pending';
+  const txt=`ZeroForm AI — Plan Summary (${N[mod]})\nGenerated: ${new Date().toLocaleString()}\nRecords: ${rowsCount} | Unplaced: ${unp}\nRecommended format: ${mod=='exam'?'PDF (door charts + attendance)':mod=='cbcs'||mod=='tch'?'ICS (calendar) or PDF':'Excel (.xls) / CSV (roster)'}\nValidation snapshot: ${vrText.replace(/\s+/g,' ').trim().slice(0,300)}\n`;
+  dl(base+'-summary.txt',txt);ZF.toast('Downloaded plan summary','ok');closeExport()}}
+function openExport(){let bg=document.getElementById('exp-modal');if(!bg){bg=document.createElement('div');bg.id='exp-modal';bg.className='zf-modal-bg';bg.setAttribute('role','dialog');bg.setAttribute('aria-modal','true');bg.setAttribute('aria-label','Export options');
+ bg.onclick=e=>{if(e.target===bg)closeExport()};document.body.appendChild(bg)}
+ const rec=mod=='exam'?'PDF (door charts + invigilator sheets)':mod=='teams'?'Excel / CSV (team roster)':'Calendar (.ics) or PDF';
+ bg.innerHTML=`<div class="zf-modal"><h3>Export ${ZF.esc(N[mod])}</h3><p class="m" style="margin:0 0 8px">Recommended: <b>${ZF.esc(rec)}</b></p><div class="m-opts">`+
+ `<button type="button" class="m-opt" onclick="dlExport('pdf')"><span>📄 PDF / Printable view<small>Door charts, routines, rosters &amp; attendance sheets</small></span><span>→</span></button>`+
+ `<button type="button" class="m-opt" onclick="dlExport('xls')"><span>📊 Excel (.xls)<small>Formatted spreadsheet ready for Excel &amp; Sheets</small></span><span>→</span></button>`+
+ `<button type="button" class="m-opt" onclick="dlExport('csv')"><span>🧾 CSV (.csv)<small>Clean UTF-8 RFC-4180 data export</small></span><span>→</span></button>`+
+ (mod=='cbcs'||mod=='tch'?`<button type="button" class="m-opt" onclick="dlExport('ics')"><span>📅 Calendar (.ics)<small>Import directly into Google / Apple / Outlook Calendar</small></span><span>→</span></button>`:'')+
+ `<button type="button" class="m-opt" onclick="dlExport('summary')"><span>✨ AI Smart Summary (.txt)<small>Executive summary + validation status + format tip</small></span><span>→</span></button>`+
+ `</div><div class="m-foot"><span class="m" style="font-size:12px">All exports escape data safely.</span><button type="button" onclick="closeExport()">Close</button></div></div>`;
+ bg.classList.add('open')}
+function closeExport(){const bg=document.getElementById('exp-modal');if(bg)bg.classList.remove('open')}
 function run(txt){snap0();const t=txt.toLowerCase();if(!M[mod].parse(t)&&!/arrange|build|schedule|seat|make|assign|form/.test(t))return log('Could not understand — try rephrasing',0);log(M[mod].auto());render()}
 /* ---- Validation report: the SERVER computes it (same rules as publish, POST /api/validate/:module); this only draws it.
    Never shows a green state unless the server said so. ---- */

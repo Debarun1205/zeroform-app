@@ -58,3 +58,11 @@ Built from the ZeroForm AI PDF: single-file workspace (4 modules, voice/webcam/u
 - **Workspace Phase 1 (`public/workspace-theme.css`):** responsive header wrapping, scrollable grid container, mobile room/pod layout, print hiding preserved.
 - **Phase 2 SPA foundation (`web/`):** added isolated React 18 + Vite + TypeScript strict strangler-migration shell (`package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `src/api/client.ts`, `src/App.tsx`, `src/main.tsx`, `README.md`) sharing `public/tokens.css` and `/api/*` types without altering root `package.json` or Render's build.
 - Next: install & build `web/` locally when ready, or migrate `/api/extract` onto `src/ai/router.js` / Track A4 (keyboard move + a11y).
+## Session 8 (cont.) — Track A4 + UX Polish + Phase 2 `web/` Shell
+- **Accessibility & keyboard move (`CP-18/64/69`):** `Tab → Enter/Space` pick up (`kbPick`, `.sel`), `Enter/Space` drop on grid slot / team pod / tray / exam seat, `Esc` cancel, `aria-live` status announcements in `public/workspace.html`.
+- **Undo/Redo (`CP-70`):** added `redo()` button + `Ctrl+Y` / `Ctrl+Shift+Z`.
+- **Theme switcher, toasts & onboarding (`public/tokens.css`, `public/portal.css`, `public/auth.js`, `public/workspace-theme.css`):** dark/light theme persisted via `localStorage.zf_theme`, toast notification system (`ZF.toast`), 4-step onboarding modal (`ZF.tour`), shared nav buttons (`◐`/`?`).
+- **Dashboard search bars (`public/admin.html`, `public/teacher.html`, `public/student.html`):** live `ZF.filterRows()` search across users, requests, activity, versions, routines, and student timetable/team.
+- **Refined Export modal (`CP-71`):** choose **PDF / Print**, **Excel (`.xls`)**, **CSV (`.csv`)**, **Calendar (`.ics`)**, or **AI Smart Summary (`.txt`)** with format recommendation.
+- **Phase 2 React shell (`web/src/App.tsx`):** synced theme switcher, dismissible onboarding banner, and workflow search bar.
+- Next: verify `web/` build locally or migrate `/api/extract` onto `src/ai/router.js`.
