@@ -8,7 +8,7 @@ const mod=m=>{if(!MODS.includes(m))throw E(404,'Unknown module');return m};
 const canMod=(u,m,w)=>u.role=='admin'||(u.role=='teacher'&&(m=='teams'||(!w&&m=='tch')));
 const shape={cbcs:'c',teams:'st',exam:'seats',tch:'lec'};
 const lat=m=>`(select id from publications where module='${m}' order by version desc limit 1)`;
-const{summarize,derive,check}=require('./src/publish'),backup=require('./src/backup');
+const{summarize,derive,check,report}=require('./src/publish'),backup=require('./src/backup');
 const aiRouter=require('./src/ai/router'),aiGemini=require('./src/ai/gemini'),aiGroq=require('./src/ai/groq'),{cleanText}=require('./src/ai/safety');
 const aiTries=new Map();
 const checkAiLimit=(key,max=25)=>{const now=Date.now(),rec=(aiTries.get(key)||[]).filter(x=>now-x<6e4);if(rec.length>=max)throw E(429,'Too many AI requests, wait a minute');aiTries.set(key,[...rec,now])};
@@ -34,6 +34,7 @@ route('GET',/^\/api\/publications\/(\w+)$/,['admin','teacher'],async({au,m})=>{i
  return q(`select version,label,summary,created_by as by,${ms('created_at')} as at from publications where module=$1 order by version desc limit 100`,[m[1]])});
 route('GET',/^\/api\/publications\/(\w+)\/(\d+)$/,['admin','teacher'],async({au,m})=>{if(!canMod(au,mod(m[1]),false))throw E(403,'Not allowed');const p=await getPub(m[1],m[2]);if(!p)throw E(404,'No such version');return p});
 route('POST',/^\/api\/publish\/(\w+)$/,['admin','teacher'],({au,m,b})=>{if(!canMod(au,mod(m[1]),true))throw E(403,'Not allowed');return savePub(au.username,m[1],b.data,String(b.label||'').slice(0,120))});
+route('POST',/^\/api\/validate\/(\w+)$/,'any',({au,m,b})=>{const k=mod(m[1]);if(!(canMod(au,k,false)||(au.role=='student'&&k=='cbcs')))throw E(403,'Not allowed');if(!b.data||!Array.isArray(b.data[shape[k]]))throw E(400,'Invalid data for '+k);return report(k,b.data)});
 route('POST',/^\/api\/publications\/(\w+)\/(\d+)\/restore$/,['admin'],async({au,m})=>{const p=await getPub(mod(m[1]),m[2]);if(!p)throw E(404,'No such version');return savePub(au.username,m[1],p.data,`Restored v${m[2]}`)});
 // --- student CBCS plans (versioned) ---
 route('GET',/^\/api\/plan$/,['student','admin'],async({au,url})=>{const u=au.role=='admin'&&url.searchParams.get('u')||au.username;

@@ -61,6 +61,10 @@ const exam=(roll,row)=>({data:{seats:[{room:101,r:row,c:3,s:{roll,b:'IT'}},{room
  t('cbcs: slot clash in student plan rejected',(await call('/api/plan',St,{data:{c:[{name:'A',d:1,h:9,cr:4},{name:'B',d:1,h:9,cr:4}]}},'PUT')).s==422);
  const wr=(await call('/api/publish/teams',A,{data:{size:4,minF:1,st:[{roll:1,g:'M',t:0},{roll:2,g:'M',t:0}]}})).j;t('soft rule violations publish with warnings',wr.version>0&&wr.warnings.length==1);
  const wr2=(await call('/api/publish/exam',A,{data:{seats:[{room:101,r:0,c:0,s:{roll:'IT-1',b:'IT'}},{room:101,r:0,c:1,s:{roll:'IT-2',b:'IT'}}]}})).j;t('same-branch neighbours warn',wr2.warnings.length==1);
+ const vf=await call('/api/validate/exam',A,{data:{seats:[{room:101,r:0,c:0,bk:true,s:{roll:'IT-9',b:'IT'}}]}});t('validate API returns structured fail item',vf.s==200&&vf.j.ok===false&&vf.j.items.some(x=>x.severity=='fail'&&x.code=='EXAM_BROKEN_DESK'&&x.suggestion));
+ const vw=await call('/api/validate/teams',A,{data:{size:4,minF:1,st:[{roll:1,g:'M',t:0},{roll:2,g:'M',t:0}]}});t('validate API returns structured warn item',vw.s==200&&vw.j.ok===true&&vw.j.items.some(x=>x.severity=='warn'&&x.code=='TEAM_MIN_FEMALE'));
+ const vp=await call('/api/validate/tch',A,{data:{lec:[{prof:'Sen',sub:'AI',room:201,d:0,h:10}],R:{maxC:2}}});t('validate API returns pass items when clean',vp.s==200&&vp.j.ok===true&&vp.j.counts.fail==0&&vp.j.counts.warn==0&&vp.j.items.some(x=>x.severity=='pass'));
+ t('validate API forbids student on exam → 403',(await call('/api/validate/exam',St,{data:{seats:[]}})).s==403);
  await call('/api/publish/exam',A,exam('IT-042',2));
  const bk=await call('/api/backup',A);t('admin can export backup',bk.s==200&&bk.j.publications.length>=4&&bk.j.users.length>=3);t('student cannot export backup',(await call('/api/backup',St)).s==403);
  t('restore is idempotent',(await call('/api/restore',A,bk.j)).j.publications==0);

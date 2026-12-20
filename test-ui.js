@@ -31,6 +31,7 @@ async function open(file,auth){const vc=new VirtualConsole();vc.on('jsdomError',
  w.undo();
  w.run('Build a 20-credit timetable, avoid 8 AM labs, keep Friday afternoon free');
  const cr=()=>ev("S.cbcs.c.filter(c=>c.d!=null).reduce((a,c)=>a+c.cr,0)");t('CBCS: command builds a 20-credit clash-free plan',cr()==20&&!ev("S.cbcs.c.some(c=>c.d==4&&c.h>=13)"));
+ t('validation report panel renders ALL CHECKS PASS on clean CBCS',/ALL CHECKS PASS/.test(text(w,'#vr'))&&/20\/20 credits/.test(text(w,'#vr')));
  w.undo();t('undo reverts the command',cr()==0);w.run('Build a 20-credit timetable');
  await w.pub();t('CBCS published to server (v1)',(await api('/api/pub/cbcs',A.token)).version==1);
  w.go('exam');w.run('Seat IT and ECE students in alternating columns across rooms 101 to 104 and put roll IT-042 on a ground floor front row');
@@ -74,5 +75,8 @@ async function open(file,auth){const vc=new VirtualConsole();vc.on('jsdomError',
  await safe('workspace: teams','workspace.html?m=teams',A,lit('#main'));await safe('workspace: exam','workspace.html?m=exam',A,lit('#main'));
  await safe('workspace: timetable','workspace.html?m=tch',A,lit('#main'));await safe('workspace: CBCS (admin)','workspace.html?m=cbcs',A,lit('#main'));
  await safe('workspace: CBCS (student)','workspace.html',St,lit('#main'));
+ {const vw=await open('workspace.html?m=exam',A);await until(()=>vw.eval('S.exam&&S.exam.seats.length'));
+  vw.eval(`S.exam.seats.push({room:101,r:0,c:0,bk:true,s:{roll:${JSON.stringify(evil)},b:'IT'}});render()`);await sleep(200);
+  t('XSS-safe: workspace: validation report panel (hostile text)',/<img/.test(text(vw,'#vr'))&&!vw.__xss&&!vw.document.querySelector('#vr img[src="x"]'))}
  t('no uncaught script errors in any page',errs.length==0);if(errs.length)console.log(errs.slice(0,5));
  }catch(e){console.log('ERROR',e.stack);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

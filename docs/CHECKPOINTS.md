@@ -100,7 +100,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-60](spec/max-checkpoints/checkpoints/CP-60_teacher-schedule-data-model.md) | Teacher schedule data model | 🟡 | Lecture cards, rooms 201–204 |
 | [CP-61](spec/max-checkpoints/checkpoints/CP-61_teacher-timetable-generation.md) | Teacher timetable generation | 🟡 | Greedy; hours/consecutive/day rules |
 | [CP-62](spec/max-checkpoints/checkpoints/CP-62_shared-solver-strategy.md) | Shared solver strategy | ⬜ | Each module has its own greedy solver |
-| [CP-63](spec/max-checkpoints/checkpoints/CP-63_cross-workflow-validation-report.md) | Cross-workflow validation report | 🟡 | Server check() returns errors/warnings; UI shows 1 log line (panel planned) |
+| [CP-63](spec/max-checkpoints/checkpoints/CP-63_cross-workflow-validation-report.md) | Cross-workflow validation report | ✅ | `report()` + `POST /api/validate/:mod` + live `#vr` panel with severity, code, affected items & remediation |
 | [CP-64](spec/max-checkpoints/checkpoints/CP-64_manual-edit-lock-and-revalidation.md) | Manual edit, lock and revalidation | 🟡 | Lock on CBCS only; revalidate on publish |
 
 ## PHASE 07 — WORKFLOW COMPLETION & USER EXPERIENCE
@@ -144,7 +144,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-89](spec/max-checkpoints/checkpoints/CP-89_user-documentation-and-handover.md) | User documentation and handover | 🟡 | README/DEPLOY/AGENTS/HANDOFF exist; no end-user guide |
 | [CP-90](spec/max-checkpoints/checkpoints/CP-90_final-approval-git-and-deployment-gate.md) | Final approval, Git and deployment gate | ⬜ | Gate not executed |
 
-**Tally:** ✅ 9 · 🟡 57 · ⬜ 25 (total 91).
+**Tally:** ✅ 10 · 🟡 56 · ⬜ 25 (total 91).
 
 ## Earlier package: functional requirements (docs/spec/production-docs)
 | FR | Requirement | Status |

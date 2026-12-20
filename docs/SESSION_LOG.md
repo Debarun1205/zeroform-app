@@ -33,3 +33,9 @@ Built from the ZeroForm AI PDF: single-file workspace (4 modules, voice/webcam/u
 - Updated `public/workspace.html` & `public/workspace-theme.css`: added `#proposals` confirmation chips panel (tier badge, hard/soft toggle, remove `✕`, Apply & run, Dismiss) and cycling `#langBtn` (`EN`/`বাংলা`/`हिन्दी`) with zero dropdowns. All proposal text escaped with `ZF.esc`.
 - Tests: `test.js` **65/65**, `test-ai.js` **21/21** (mock HTTP provider server), `test-ui.js` **41/41**.
 - Next: Track A2 (validation report panel, CP-63) or A3 (import review screen, CP-50).
+## Session 8 (cont.) — Track A2 (CP-63)
+- Extended `src/publish.js` with structured `report(m, d)` returning `{ module, ok, counts: { pass, fail, warn, placed, total }, items: [{ severity, code, message, affected, suggestion }] }` while keeping `check(m, d)` backwards-compatible.
+- Added read-only `POST /api/validate/:mod` endpoint in `server.js` (authenticated, role-checked).
+- Added live `#vr` validation report panel in `public/workspace.html` (reusing `#vr` styles in `public/workspace-theme.css`) updating on every render with severity badges, rule codes, affected items, and remediation suggestions (all escaped with `ZF.esc`).
+- Tests: `test.js` **69/69**, `test-ai.js` **21/21**, `test-ui.js` **43/43**.
+- Next: Track A3 (import review screen with confidence, CP-50) or Track A4 (keyboard move + a11y basics, CP-18/64/69).
