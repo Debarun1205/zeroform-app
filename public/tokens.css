@@ -1,7 +1,36 @@
-:root{--navy:#0b1b3a;--navy2:#13294f;--ink:#0f1b33;--muted:#4d5f7d;--line:#d6deeb;--canvas:#f4f7fb;--surface:#fff;--cyan:#12b5d6;--cyan-d:#0a7f9c;--ok:#0f7a55;--bad:#c62839;--warn:#a85a05;--r:12px}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--canvas)}
-:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}a{color:var(--cyan-d)}
-.brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;text-decoration:none;color:inherit}.brand i{width:14px;height:14px;border-radius:4px;background:linear-gradient(135deg,var(--cyan),#8cefff);display:inline-block}.brand b{color:var(--cyan)}
-.btn{display:inline-block;padding:11px 20px;border-radius:10px;border:1px solid transparent;background:var(--cyan-d);color:#fff;font:600 15px system-ui,sans-serif;text-decoration:none;cursor:pointer}.btn:hover{background:#086a82}.btn.ghost{background:transparent;border-color:#8fb0e6;color:#fff}.btn.ghost:hover{background:#ffffff1a}.btn.light{background:#fff;color:var(--navy)}
-.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:#fff;color:#000;padding:8px 12px;z-index:99;border-radius:6px}
+/* ZeroForm AI Design Tokens (CP-08) */
+:root{
+  --navy:#0b1b3a;--navy2:#13294f;--navy3:#1b3a6e;
+  --ink:#0f1b33;--ink2:#2a3b59;--muted:#4d5f7d;
+  --line:#d6deeb;--line-soft:#e8eef6;
+  --canvas:#f4f7fb;--surface:#ffffff;--surface-alt:#f8fafd;
+  --cyan:#12b5d6;--cyan-soft:#e3f8fd;--cyan-d:#0a7f9c;--cyan-dd:#07637a;
+  --ok:#0f7a55;--ok-bg:#e9f8f2;
+  --bad:#c62839;--bad-bg:#fdecef;
+  --warn:#a85a05;--warn-bg:#fff5e6;
+  --r:14px;--r-sm:9px;--r-lg:20px;
+  --shadow-sm:0 1px 2px rgba(11,27,58,.06),0 1px 3px rgba(11,27,58,.04);
+  --shadow:0 6px 22px rgba(11,27,58,.10);
+  --shadow-lg:0 22px 54px rgba(11,27,58,.18);
+  --t:150ms cubic-bezier(.2,.6,.3,1);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;color:var(--ink);background:var(--canvas);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+a{color:var(--cyan-d);transition:color var(--t)}
+a:hover{color:var(--cyan-dd)}
+.brand{display:inline-flex;align-items:center;gap:9px;font-weight:800;letter-spacing:-.02em;text-decoration:none;color:inherit}
+.brand i{width:16px;height:16px;border-radius:5px;background:linear-gradient(135deg,var(--cyan),#7ceeff);box-shadow:0 0 0 2px rgba(18,181,214,.25);display:inline-block;flex:none}
+.brand b{color:var(--cyan)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 20px;border-radius:10px;border:1px solid transparent;background:var(--cyan-d);color:#fff;font:600 14.5px system-ui,sans-serif;text-decoration:none;cursor:pointer;transition:transform var(--t),background var(--t),box-shadow var(--t),border-color var(--t)}
+.btn:hover{background:var(--cyan-dd);color:#fff;transform:translateY(-1px);box-shadow:0 6px 16px rgba(10,127,156,.28)}
+.btn:active{transform:translateY(0)}
+.btn.ghost{background:rgba(255,255,255,.06);border-color:rgba(159,200,255,.45);color:#fff}
+.btn.ghost:hover{background:rgba(255,255,255,.14);border-color:var(--cyan);color:#fff;box-shadow:none}
+.btn.light{background:#fff;color:var(--navy);box-shadow:0 6px 20px rgba(0,0,0,.16)}
+.btn.light:hover{background:#eff9fc;color:var(--navy)}
+.btn.sm{padding:7px 14px;font-size:13.5px;border-radius:8px}
+.skip{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden}
+.skip:focus{left:12px;top:12px;width:auto;height:auto;background:#fff;color:var(--navy);padding:9px 14px;z-index:99;border-radius:8px;box-shadow:var(--shadow);font-weight:600}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

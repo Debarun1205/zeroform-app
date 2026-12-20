@@ -6,5 +6,5 @@
 <script src=config.js></script><script src=auth.js></script><script>
 let me;ZF.boot(['teacher'],[]).then(async m=>{me=m;ZF.C.my=await ZF.api('/api/my');ZF.nav(m);R()});const $=s=>document.querySelector(s);
 function R(){const p=ZF.C.my&&ZF.C.my.lec&&ZF.C.my.lec.length?ZF.C.my:null;$('#rt').innerHTML=p?ZF.grid([10,11,12,13,14,15,16],(d,h)=>p.lec.filter(l=>l.d==d&&l.h==h).map(l=>`<b>${ZF.esc(l.sub)}</b><br><span class=m>Room ${ZF.esc(l.room)}</span>`).join('')):'<p class=m>The master timetable has not been published yet.</p>';
-const Q=(ZF.get('zf_req')||[]).filter(q=>q.by==me.n);$('#my').innerHTML=Q.length?Q.map(q=>`<tr><td>${ZF.esc(q.t)}</td><td class="${q.s=='approved'?'ok':q.s=='pending'?'':'bad'}">${q.s}</td></tr>`).join(''):'<tr><td class=m>None yet</td></tr>'}
+const Q=(ZF.get('zf_req')||[]).filter(q=>q.by==me.n);$('#my').innerHTML=Q.length?Q.map(q=>`<tr><td>${ZF.esc(q.t)}</td><td><span class="pill ${q.s=='approved'?'ok':q.s=='pending'?'warn':'bad'}">${ZF.esc(q.s)}</span></td></tr>`).join(''):'<tr><td class=m>None yet</td></tr>'}
 async function send(){if(!rq.value)return;await ZF.api('/api/req',{t:rq.value});ZF.C.zf_req=await ZF.api('/api/req');rq.value='';R()}</script></body></html>

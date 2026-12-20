@@ -19,9 +19,9 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-04](spec/max-checkpoints/checkpoints/CP-04_runtime-and-package-manager-setup.md) | Runtime and package manager setup | 🟡 | Node>=18, npm, package-lock; no .nvmrc / pinned versions |
 | [CP-05](spec/max-checkpoints/checkpoints/CP-05_environment-variable-contract.md) | Environment variable contract | 🟡 | .env.example + render.yaml list vars; no validated env schema |
 | [CP-06](spec/max-checkpoints/checkpoints/CP-06_code-quality-and-formatting.md) | Code quality and formatting | ⬜ | No ESLint/Prettier |
-| [CP-07](spec/max-checkpoints/checkpoints/CP-07_application-folder-architecture.md) | Application folder architecture | 🟡 | src/, public/, scripts/, docs/ exist; no web/ app yet |
-| [CP-08](spec/max-checkpoints/checkpoints/CP-08_global-design-tokens-and-styling-foundation.md) | Global design tokens and styling foundation | 🟡 | public/tokens.css + site.css + portal.css + workspace-theme.css (navy/cyan) |
-| [CP-09](spec/max-checkpoints/checkpoints/CP-09_shared-application-shell.md) | Shared application shell | 🟡 | topnav on portals; workspace has its own header |
+| [CP-07](spec/max-checkpoints/checkpoints/CP-07_application-folder-architecture.md) | Application folder architecture | ✅ | `src/`, `public/`, `scripts/`, `docs/`, plus isolated `web/` Vite/React/TS strangler shell |
+| [CP-08](spec/max-checkpoints/checkpoints/CP-08_global-design-tokens-and-styling-foundation.md) | Global design tokens and styling foundation | ✅ | Refined `public/tokens.css` + `site.css` + `portal.css` + `workspace-theme.css` (shared with `web/`) |
+| [CP-09](spec/max-checkpoints/checkpoints/CP-09_shared-application-shell.md) | Shared application shell | ✅ | Polished sticky topnav with `aria-current`, user pill, role shortcuts, glassmorphic public nav |
 | [CP-10](spec/max-checkpoints/checkpoints/CP-10_route-map-and-navigation.md) | Route map and navigation | 🟡 | public routes + clean URLs + private pages; no router |
 
 ## PHASE 02 — FRONTEND DESIGN SYSTEM & EXPERIENCE
@@ -30,7 +30,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 |---|---|---|---|
 | [CP-11](spec/max-checkpoints/checkpoints/CP-11_reusable-ui-primitives.md) | Reusable UI primitives | 🟡 | CSS buttons/cards only; no component library |
 | [CP-12](spec/max-checkpoints/checkpoints/CP-12_form-and-validation-experience.md) | Form and validation experience | 🟡 | Sign-in only; no inline validation framework |
-| [CP-13](spec/max-checkpoints/checkpoints/CP-13_landing-page.md) | Landing page | 🟡 | Built via scripts/build-site.js; needs visual QA on real devices |
+| [CP-13](spec/max-checkpoints/checkpoints/CP-13_landing-page.md) | Landing page | ✅ | Track C overhaul: canonical, OG/Twitter, JSON-LD `SoftwareApplication`, ambient hero, role shortcuts |
 | [CP-14](spec/max-checkpoints/checkpoints/CP-14_dashboard-overview.md) | Dashboard overview | 🟡 | Basic admin/teacher/student overviews |
 | [CP-15](spec/max-checkpoints/checkpoints/CP-15_workspace-creation-flow.md) | Workspace creation flow | ⬜ | No workspace/project concept; four fixed modules |
 | [CP-16](spec/max-checkpoints/checkpoints/CP-16_shared-workspace-layout.md) | Shared workspace layout | 🟡 | Single workspace page with module tabs |
@@ -144,7 +144,7 @@ Source of truth: `docs/spec/max-checkpoints/` (each checkpoint file has scope, t
 | [CP-89](spec/max-checkpoints/checkpoints/CP-89_user-documentation-and-handover.md) | User documentation and handover | 🟡 | README/DEPLOY/AGENTS/HANDOFF exist; no end-user guide |
 | [CP-90](spec/max-checkpoints/checkpoints/CP-90_final-approval-git-and-deployment-gate.md) | Final approval, Git and deployment gate | ⬜ | Gate not executed |
 
-**Tally:** ✅ 7 · 🟡 61 · ⬜ 23 (total 91).
+**Tally:** ✅ 11 · 🟡 57 · ⬜ 23 (total 91).
 
 ## Earlier package: functional requirements (docs/spec/production-docs)
 | FR | Requirement | Status |
