@@ -38,6 +38,7 @@ async function open(file,auth){const vc=new VirtualConsole();vc.on('jsdomError',
  w=await open('workspace.html',St);await until(()=>w.eval('S.cbcs&&S.cbcs.c.length'));t('student only gets the CBCS tab',w.document.getElementById('t_exam').style.display=='none');
  w.run('Build a 20-credit timetable, keep Monday free');await w.pub();t('student plan saved (v1)',(await api('/api/plan',St.token)).version==1);
  w=await open('student.html',St);t('student timetable renders saved plan',await until(()=>/cr/.test(text(w,'#tt'))));
+ t('student hub renders attendance, fees, notices, books, events',await until(()=>/Overall/.test(text(w,'#att-badge'))&&/₹/.test(text(w,'#fees-tb'))&&/Test Circular|Hack Sangram/.test(text(w,'#notices-box'))&&/Reserve/.test(text(w,'#books-tb'))&&/Vote/.test(text(w,'#ev-tb'))));
  // teacher portal
  w=await open('teacher.html',Te);t('teacher routine shows own lectures',await until(()=>/Room/.test(text(w,'#rt'))));
  w.document.getElementById('rq').value='Move Thu 2 PM to Fri 11 AM';await w.send();t('teacher request appears as pending',await until(()=>/pending/.test(text(w,'#my'))));

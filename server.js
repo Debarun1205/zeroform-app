@@ -69,6 +69,60 @@ route('POST',/^\/api\/extract$/,'any',async({au,b})=>{const key=((await q("selec
   body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:b.mime,data:b.data}},{text:String(b.prompt)+' Output only JSON.'}]}],generationConfig:{responseMimeType:'application/json'}})});
  const j=await r.json();await audit(au.username,'AI scan');return JSON.parse(j.candidates[0].content.parts[0].text)});
 
+// --- Campus Companion API (attendance, feedback, notices, fees, library, events, placements) ---
+route('GET',/^\/api\/students$/,['admin','teacher'],()=>q("select username as u,name as n,roll from users where role='student' and active order by name"));
+route('GET',/^\/api\/attendance$/,'any',async({au,url})=>{
+ const isSt=au.role=='student',sub=url.searchParams.get('subject')||'',roll=url.searchParams.get('roll')||'';
+ const cond=[],p=[];
+ if(isSt){p.push(au.username);cond.push(`student_username=$${p.length}`)}
+ if(sub){p.push(sub);cond.push(`subject=$${p.length}`)}
+ if(!isSt&&roll){p.push(roll);cond.push(`roll=$${p.length}`)}
+ const where=cond.length?'where '+cond.join(' and '):'';
+ const records=await q(`select id::text as id,student_username as student,roll,subject,session_date as date,status,marked_by as by from attendance ${where} order by session_date desc,subject limit 200`,p);
+ const bySub={};for(const r of records){const k=r.subject;bySub[k]=bySub[k]||{subject:k,present:0,late:0,absent:0,total:0};bySub[k][r.status]++;bySub[k].total++}
+ const summary=Object.values(bySub).map(s=>({...s,pct:s.total?Math.round(((s.present+s.late)/s.total)*100):0}));
+ const tot=records.length,ok=records.filter(r=>r.status!='absent').length;
+ return{overallPct:tot?Math.round((ok/tot)*100):0,summary,records}});
+route('POST',/^\/api\/attendance$/,['admin','teacher'],async({au,b})=>{
+ const su=String(b.student||'').trim(),sub=String(b.subject||'').trim().slice(0,80),dt=String(b.date||'').trim().slice(0,20),st=String(b.status||'');
+ if(!su||!sub||!/^\d{4}-\d{2}-\d{2}$/.test(dt)||!['present','absent','late'].includes(st))throw E(400,'Provide student, subject, date (YYYY-MM-DD), and status');
+ const[stu]=await q("select username,roll from users where username=$1 and role='student' and active",[su]);if(!stu)throw E(404,'Student not found');
+ await q(`insert into attendance(student_username,roll,subject,session_date,status,marked_by) values($1,$2,$3,$4,$5,$6)
+  on conflict(student_username,subject,session_date) do update set status=$5,marked_by=$6`,[su,stu.roll||null,sub,dt,st,au.username]);
+ await audit(au.username,'attendance',`${su} · ${sub} · ${dt} · ${st}`);return{ok:1}});
+route('GET',/^\/api\/feedback$/,'any',async({au})=>{
+ if(au.role=='student')return q(`select id::text as id,prof,subject,rating,comment,${ms('created_at')} as at from feedback where student_username=$1 order by created_at desc limit 100`,[au.username]);
+ if(au.role=='teacher')return q(`select id::text as id,prof,subject,rating,comment,${ms('created_at')} as at from feedback where lower(prof)=lower($1) order by created_at desc limit 100`,[au.prof||'']);
+ return q(`select id::text as id,prof,subject,rating,comment,${ms('created_at')} as at from feedback order by created_at desc limit 200`)});
+route('POST',/^\/api\/feedback$/,['student'],async({au,b})=>{
+ const prof=String(b.prof||'').trim().slice(0,40),sub=String(b.subject||'').trim().slice(0,80),rating=Math.round(+b.rating),comment=String(b.comment||'').trim().slice(0,400);
+ if(!prof||!sub||!(rating>=1&&rating<=5))throw E(400,'Provide professor, subject, and rating (1–5)');
+ await q('insert into feedback(student_username,prof,subject,rating,comment) values($1,$2,$3,$4,$5)',[au.username,prof,sub,rating,comment]);
+ await audit(au.username,'feedback',`${prof} · ${sub} · ${rating}/5`);return{ok:1}});
+route('GET',/^\/api\/campus$/,'any',async({au})=>{
+ const[notices,fees,books,events,placements]=await Promise.all([
+  q(`select id::text as id,title,body,category,created_by as by,${ms('created_at')} as at from notices order by created_at desc limit 30`),
+  au.role=='student'?q(`select id::text as id,title,amount_inr as amount,due_date as due,status from fees where student_username=$1 order by due_date`,[au.username]):q(`select id::text as id,student_username as student,title,amount_inr as amount,due_date as due,status from fees order by due_date limit 50`),
+  q(`select id::text as id,title,author,status,issued_to as "issuedTo",due_date as due from library_books order by title`),
+  q(`select id::text as id,title,event_date as date,venue,category,votes from campus_events order by event_date`),
+  q(`select id::text as id,company,role_title as role,drive_date as date,eligibility,status from placements order by drive_date`)]);
+ return{notices,fees,books,events,placements}});
+route('POST',/^\/api\/notices$/,['admin','teacher'],async({au,b})=>{
+ const title=String(b.title||'').trim().slice(0,120),body=String(b.body||'').trim().slice(0,500),cat=['academic','exam','event','fee','placement'].includes(b.category)?b.category:'academic';
+ if(!title||!body)throw E(400,'Title and message required');
+ await q('insert into notices(title,body,category,created_by) values($1,$2,$3,$4)',[title,body,cat,au.username]);
+ await audit(au.username,'notice',title);return{ok:1}});
+route('POST',/^\/api\/events\/(\d+)\/vote$/,'any',async({au,m})=>{
+ const r=await q('update campus_events set votes=votes+1 where id=$1 returning votes',[+m[1]]);if(!r.length)throw E(404,'Event not found');
+ await audit(au.username,'event vote','#'+m[1]);return{votes:r[0].votes}});
+route('POST',/^\/api\/library\/(\d+)\/toggle$/,'any',async({au,m})=>{
+ const[bk]=await q('select * from library_books where id=$1',[+m[1]]);if(!bk)throw E(404,'Book not found');
+ if(au.role=='student'){if(bk.status!='available')throw E(409,'Book is currently '+bk.status);
+  await q("update library_books set status='reserved',issued_to=$1 where id=$2",[au.username,+m[1]]);await audit(au.username,'book reserve',bk.title);return{status:'reserved'}}
+ const next=bk.status=='available'?'issued':'available';
+ await q('update library_books set status=$1,issued_to=$2 where id=$3',[next,next=='available'?null:(bk.issued_to||au.username),+m[1]]);
+ await audit(au.username,'book '+next,bk.title);return{status:next}});
+
 // --- validation report (read-only, same rules as publish; never writes or publishes) ---
 const vHits=new Map(),V_RATE=+process.env.VALIDATE_RATE_PER_MIN||120;
 route('POST',/^\/api\/validate\/(\w+)$/,'any',({au,m,b})=>{

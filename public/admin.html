@@ -6,7 +6,15 @@
 <div class=c><h3>Lookup</h3><input id=qq placeholder="roll, e.g. IT-042"> <button onclick=find()>Find</button> <input id=rm placeholder="room" size=6> <button onclick=room()>Room list</button><p id=qr class=m></p></div>
 <div class=c><h3>Teacher change requests</h3><table id=reqs></table></div>
 <div class=c><h3>Users</h3><table id=users></table><p><input id=nu placeholder=username size=9> <input id=np placeholder=password size=9> <input id=nn placeholder="full name"> <input id=nr placeholder="admin/teacher/student" size=18> <input id=ni placeholder="roll or prof surname" size=18> <button onclick=add()>Add</button></p></div>
-<div class=c><h3>Activity</h3><table id=log></table><p><button onclick=backup()>⬇ Download backup</button> <span class=m>Restore: <code>npm run restore -- file.json</code> or POST /api/restore.</span></p></div></main>
+<div class=c><h3>Activity</h3><table id=log></table><p><button onclick=backup()>⬇ Download backup</button> <span class=m>Restore: <code>npm run restore -- file.json</code> or POST /api/restore.</span></p></div>
+<div class=g4>
+  <div class=c><h3>📢 Post Campus Notice</h3>
+    <p><input id="ad-nt-title" placeholder="Notice title" style="width:100%"></p>
+    <p><textarea id="ad-nt-body" placeholder="Circular message…"></textarea></p>
+    <div class="row-inline"><select id="ad-nt-cat" aria-label="Category"><option value="academic">Academic</option><option value="exam">Exam</option><option value="event">Event</option><option value="fee">Fee</option><option value="placement">Placement</option></select><button type=button class=primary onclick="postAdNotice()">Publish</button></div>
+  </div>
+  <div class=c><h3><span>📊 Campus Summary</span></h3><div id="ad-campus" class=m>Loading…</div></div>
+</div></main>
 <script src=config.js></script><script src=auth.js></script><script>
 let me;ZF.boot(['admin'],['zf_pub_cbcs','zf_pub_teams','zf_pub_exam','zf_pub_tch']).then(m=>{me=m;ZF.nav(m);R();hist()});const $=s=>document.querySelector(s),MODS={cbcs:'CBCS Planner',teams:'Student Teams',exam:'Exam Seating',tch:'Teacher Schedule'};
 function R(){const U=ZF.users(),L=ZF.get('zf_log')||[],Q=ZF.get('zf_req')||[],pub=Object.keys(MODS).filter(k=>ZF.get('zf_pub_'+k)).length;
@@ -24,4 +32,11 @@ async function hist(){const o=[];for(const k in MODS){const L=await ZF.api('/api
 async function rest(k,v){await ZF.api(`/api/publications/${k}/${v}/restore`,{});await refresh();hist()}
 async function find(){const r=await ZF.api('/api/search?roll='+encodeURIComponent(qq.value)).catch(e=>({err:e.message}));$('#qr').textContent=r.err||(r.seat?`Room ${r.seat.room}, row ${r.seat.row}, seat ${r.seat.seat}`:'no seat')+' · '+(r.team?`Team ${r.team.team_no}`:'no team')}
 async function room(){const r=await ZF.api('/api/room/'+rm.value).catch(e=>({err:e.message}));$('#qr').textContent=r.err||r.map(x=>`${x.roll} (R${x.row}·S${x.seat})`).join(', ')||'empty'}
+async function loadCampusAdmin(){const[att,fb,cp]=await Promise.all([ZF.api('/api/attendance').catch(()=>({overallPct:0,records:[]})),ZF.api('/api/feedback').catch(()=>[]),ZF.api('/api/campus').catch(()=>({notices:[],events:[],books:[]}))]);
+ const avg=fb.length?(fb.reduce((a,x)=>a+x.rating,0)/fb.length).toFixed(1):'—';
+ $('#ad-campus').innerHTML=`<p style="margin:4px 0"><b>Attendance:</b> ${att.records.length} record(s) · ${att.overallPct}% overall</p><p style="margin:4px 0"><b>Feedback:</b> ${fb.length} review(s) · ★ ${avg}/5</p><p style="margin:4px 0"><b>Notices:</b> ${cp.notices.length} active · <b>Books:</b> ${cp.books.length} · <b>Events:</b> ${cp.events.length}</p>`}
+async function postAdNotice(){const title=$('#ad-nt-title').value.trim(),body=$('#ad-nt-body').value.trim(),category=$('#ad-nt-cat').value;
+ if(!title||!body)return ZF.toast('Enter title and message','bad');
+ try{await ZF.api('/api/notices',{title,body,category});$('#ad-nt-title').value=$('#ad-nt-body').value='';ZF.toast('Notice published','ok');loadCampusAdmin()}catch(e){ZF.toast(e.message,'bad')}}
+setTimeout(()=>{if(me)loadCampusAdmin()},300);
 </script></body></html>

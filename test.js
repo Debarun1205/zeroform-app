@@ -113,6 +113,17 @@ const exam=(roll,row)=>({data:{seats:[{room:101,r:row,c:3,s:{roll,b:'IT'}},{room
  t('AI parse: per-user rate limit (21st command in a minute -> 429), others unaffected',last.s==429&&(await pc(A,'cbcs','a 18-credit plan')).s==200);
  t('AI health forbidden for student -> 403',(await call('/api/ai/health',St)).s==403);
  const ah=await call('/api/ai/health',A);t('AI health returns order & providers without secrets',ah.s==200&&Array.isArray(ah.j.order)&&!!ah.j.providers&&!JSON.stringify(ah.j).includes('apiKey'));
+ // --- Campus Companion API (attendance, feedback, notices, fees, library, events, placements) ---
+ const ca0=await call('/api/attendance',St);t('campus: student sees seeded attendance summary',ca0.s==200&&ca0.j.records.length>=1&&ca0.j.overallPct>=0);
+ t('campus: student cannot mark attendance -> 403',(await call('/api/attendance',St,{student:'student',subject:'AI',date:'2026-12-20',status:'present'})).s==403);
+ t('campus: teacher marks attendance (upsert)',(await call('/api/attendance',Te,{student:'student',subject:'AI',date:'2026-12-20',status:'present'})).s==200);
+ t('campus: student submits anonymous feedback',(await call('/api/feedback',St,{prof:'Sen',subject:'AI',rating:5,comment:'Great class'})).s==200);
+ t('campus: teacher sees feedback for own prof without student username',await call('/api/feedback',Te).then(r=>r.s==200&&r.j.length>=1&&r.j.every(f=>f.student_username===undefined)));
+ const cp=await call('/api/campus',St);t('campus: hub returns notices, fees, books, events, placements',cp.s==200&&cp.j.notices.length>=1&&cp.j.fees.length>=1&&cp.j.books.length>=1&&cp.j.events.length>=1&&cp.j.placements.length>=1);
+ t('campus: student cannot post notice -> 403',(await call('/api/notices',St,{title:'x',body:'y'})).s==403);
+ t('campus: admin posts notice',(await call('/api/notices',A,{title:'Test Circular',body:'Hello campus',category:'exam'})).s==200);
+ const ev0=cp.j.events[0],evVt=await call('/api/events/'+ev0.id+'/vote',St,{});t('campus: event vote increments',evVt.s==200&&evVt.j.votes===ev0.votes+1);
+ const avBk=cp.j.books.find(b=>b.status=='available');t('campus: student reserves available book',avBk&&(await call('/api/library/'+avBk.id+'/toggle',St,{})).j.status=='reserved');
  srv.kill();await new Promise(r=>setTimeout(r,800));await start();
  t('data persists across restart',(await call('/api/publications/exam',A)).j.length==5);t('old token valid after restart (stateless)',(await call('/api/my',St)).s==401?false:true);
  }catch(e){console.log('ERROR',e.message);bad++}srv.kill();console.log(`\n${ok} passed, ${bad} failed`);process.exit(bad?1:0)})();

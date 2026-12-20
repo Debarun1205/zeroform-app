@@ -40,6 +40,22 @@ th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;le
 .pill.bad{background:var(--bad-bg);color:var(--bad)}
 .pill.muted{background:#eef2f7;color:var(--muted)}
 .row-inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* JIS Companion-inspired hub cards & attendance bars */
+.sec-h{display:flex;align-items:center;justify-content:space-between;margin:6px 0 -6px;font-size:15px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
+.sec-h .cnt{background:var(--surface-alt);border:1px solid var(--line);color:var(--muted);padding:1px 9px;border-radius:99px;font-size:12px;font-weight:700}
+.hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.hub-tile{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;text-decoration:none;color:var(--ink);box-shadow:var(--shadow-sm);cursor:pointer;transition:transform var(--t),border-color var(--t),box-shadow var(--t);text-align:left;width:100%}
+.hub-tile:hover{transform:translateY(-2px);border-color:var(--cyan);box-shadow:var(--shadow);color:var(--ink)}
+.hub-ic{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:20px;color:#fff}
+.hub-ic.indigo{background:#4f46e5}.hub-ic.teal{background:#0f766e}.hub-ic.rose{background:#be123c}.hub-ic.amber{background:#b45309}.hub-ic.violet{background:#6d28d9}.hub-ic.cyan{background:#0a7f9c}.hub-ic.slate{background:#334155}
+.hub-tile b{display:block;font-size:14.5px;line-height:1.25}
+.hub-tile small{display:block;color:var(--muted);font-size:12.5px}
+.bar-bg{height:8px;background:var(--line-soft);border-radius:99px;overflow:hidden;margin-top:6px}
+.bar-fg{height:100%;background:var(--ok);border-radius:99px}.bar-fg.warn{background:var(--warn)}.bar-fg.bad{background:var(--bad)}
+.stars{color:#f59e0b;letter-spacing:1px}
+select,textarea{font:inherit;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 10px}
+textarea{width:100%;resize:vertical;min-height:64px}
+.notice-item{padding:10px 0;border-top:1px solid var(--line-soft)}.notice-item:first-child{border-top:0;padding-top:0}
 
 /* Auth / Sign-in (multi-role card layout) */
 body.auth{min-height:100vh;display:grid;place-items:center;background:

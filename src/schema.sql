@@ -27,3 +27,60 @@ create table if not exists change_requests(
  decided_by text, created_at timestamptz not null default now(), decided_at timestamptz);
 create table if not exists audit_log(id bigserial primary key, created_at timestamptz not null default now(), actor text, action text not null, detail text);
 create table if not exists settings(key text primary key, value text not null);
+
+-- Campus Companion tables (additive & idempotent — safe for live Neon Postgres)
+create table if not exists attendance(
+ id bigserial primary key,
+ student_username text not null references users(username),
+ roll text, subject text not null, session_date text not null,
+ status text not null check (status in ('present','absent','late')),
+ marked_by text references users(username),
+ created_at timestamptz not null default now(),
+ unique(student_username, subject, session_date));
+create index if not exists att_student on attendance(student_username);
+
+create table if not exists feedback(
+ id bigserial primary key,
+ student_username text not null references users(username),
+ prof text not null, subject text not null,
+ rating int not null check (rating between 1 and 5),
+ comment text not null default '',
+ created_at timestamptz not null default now());
+create index if not exists fb_prof on feedback(prof);
+
+create table if not exists notices(
+ id bigserial primary key,
+ title text not null, body text not null,
+ category text not null default 'academic',
+ created_by text references users(username),
+ created_at timestamptz not null default now());
+
+create table if not exists fees(
+ id bigserial primary key,
+ student_username text not null references users(username),
+ title text not null, amount_inr int not null,
+ due_date text not null,
+ status text not null default 'due' check (status in ('paid','due','overdue')),
+ created_at timestamptz not null default now());
+
+create table if not exists library_books(
+ id bigserial primary key,
+ title text not null, author text not null,
+ status text not null default 'available' check (status in ('available','issued','reserved')),
+ issued_to text references users(username),
+ due_date text,
+ created_at timestamptz not null default now());
+
+create table if not exists campus_events(
+ id bigserial primary key,
+ title text not null, event_date text not null,
+ venue text not null, category text not null default 'event',
+ votes int not null default 0,
+ created_at timestamptz not null default now());
+
+create table if not exists placements(
+ id bigserial primary key,
+ company text not null, role_title text not null,
+ drive_date text not null, eligibility text not null default 'All eligible',
+ status text not null default 'open',
+ created_at timestamptz not null default now());

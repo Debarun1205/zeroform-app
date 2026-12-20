@@ -1,10 +1,78 @@
 <!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Student · ZeroForm AI</title><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/tokens.css"><link rel=stylesheet href=portal.css></head><body>
-<main><div class=dsearch role=search><span aria-hidden=true>🔎</span><input id=ds placeholder="Search my courses, teammates, seat…" oninput="ZF.filterRows(this.value,'#tt td,#team p')" aria-label="Search dashboard"><button type=button onclick="ds.value='';ZF.filterRows('','#tt td,#team p')">Clear</button></div>
-<div class=g4><div class="c kpi"><h3>🪑 My exam seat</h3><div id=seat></div></div><div class="c kpi"><h3>👥 My project team</h3><div id=team></div></div></div>
-<div class=c><h3>📅 My semester timetable</h3><div id=tt></div><p style="margin-top:14px"><a class="b primary" href="workspace.html?m=cbcs">Plan / edit my CBCS registration</a></p></div></main>
+<main>
+<div class=dsearch role=search><span aria-hidden=true>🔎</span><input id=ds placeholder="Search routines, fees, books, notices, events…" oninput="ZF.filterRows(this.value,'#tt td,#team p,#att-tb tr,#fees-tb tr,#books-tb tr,#ev-tb tr,.notice-item,.pl-row')" aria-label="Search dashboard"><button type=button onclick="ds.value='';ZF.filterRows('','#tt td,#team p,#att-tb tr,#fees-tb tr,#books-tb tr,#ev-tb tr,.notice-item,.pl-row')">Clear</button></div>
+
+<div class=sec-h><span>Quick Access</span><span class=cnt>4</span></div>
+<div class=hub-grid>
+  <a class=hub-tile href="#sec-att"><span class="hub-ic indigo">📊</span><span><b>Attendance</b><small id="qa-att">Loading…</small></span></a>
+  <a class=hub-tile href="#sec-tt"><span class="hub-ic cyan">📅</span><span><b>LMS Routine</b><small>View timetable &amp; CBCS</small></span></a>
+  <a class=hub-tile href="#sec-fees"><span class="hub-ic teal">💳</span><span><b>Fees &amp; Dues</b><small id="qa-fee">Check ledger</small></span></a>
+  <a class=hub-tile href="#sec-notices"><span class="hub-ic rose">🔔</span><span><b>Notifications</b><small id="qa-ntc">Circulars &amp; alerts</small></span></a>
+</div>
+
+<div class=sec-h><span>Academics &amp; Learning</span><span class=cnt>5</span></div>
+<div class=g4>
+  <div class="c kpi"><h3>🪑 My exam seat</h3><div id=seat></div></div>
+  <div class="c kpi"><h3>👥 My project team</h3><div id=team></div></div>
+</div>
+<div class=c id="sec-att"><h3><span>📊 Attendance Records</span><span id="att-badge" class="pill muted">…</span></h3><div id="att-bars"></div><table id="att-tb" style="margin-top:12px"></table></div>
+<div class=c id="sec-tt"><h3>📅 My semester timetable</h3><div id=tt></div><p style="margin-top:14px"><a class="b primary" href="workspace.html?m=cbcs">Plan / edit my CBCS registration</a></p></div>
+<div class=c id="sec-fb"><h3>💬 Subject &amp; Teacher Feedback</h3>
+  <div class="row-inline" style="margin-bottom:8px">
+    <input id="fb-prof" placeholder="Professor (e.g. Sen)" style="flex:1;min-width:130px">
+    <input id="fb-sub" placeholder="Subject (e.g. Machine Learning)" style="flex:2;min-width:160px">
+    <input id="fb-rate" type="number" min="1" max="5" value="5" style="width:72px" aria-label="Rating 1 to 5">
+  </div>
+  <textarea id="fb-cmt" placeholder="Share constructive feedback (your identity is kept private from faculty)…"></textarea>
+  <p style="margin:10px 0 12px"><button type=button class=primary onclick="sendFeedback()">Submit feedback</button></p>
+  <table id="fb-tb"></table>
+</div>
+
+<div class=sec-h><span>Campus &amp; Administration</span><span class=cnt>3</span></div>
+<div class=g4>
+  <div class=c id="sec-fees"><h3>💳 Fees &amp; Dues</h3><table id="fees-tb"></table></div>
+  <div class=c id="sec-notices"><h3>🔔 Notifications &amp; Circulars</h3><div id="notices-box"></div></div>
+</div>
+<div class=c id="sec-place"><h3>🏢 Placement Cell</h3><table id="pl-tb"></table></div>
+
+<div class=sec-h><span>Library Resources</span><span class=cnt>2</span></div>
+<div class=c id="sec-lib"><h3>📚 Title Search &amp; Accession Status</h3><table id="books-tb"></table></div>
+
+<div class=sec-h><span>Media &amp; Campus Life</span><span class=cnt>1</span></div>
+<div class=c id="sec-ev"><h3>🎉 Campus Events &amp; Voting</h3><table id="ev-tb"></table></div>
+</main>
 <script src=config.js></script><script src=auth.js></script><script>
-ZF.boot(['student'],['zf_cbcs_{u}']).then(async me=>{ZF.nav(me);const $=s=>document.querySelector(s),Y=await ZF.api('/api/my').catch(()=>({})),C=ZF.get('zf_cbcs_'+me.u);
-$('#seat').innerHTML=Y.seat?`<div class=big>Room ${Y.seat.room}</div><p>Row ${Y.seat.row}, Seat ${Y.seat.seat} ${Y.seat.ground?'· ground floor':''}</p><span class=m>Roll ${ZF.esc(me.roll)}</span>`:'<p class=m>Seating not published yet.</p>';
-$('#team').innerHTML=Y.team?`<div class=big>Team ${Y.team.no}</div><p>${Y.team.members.map(x=>`#${ZF.esc(x.roll)} ${ZF.esc(x.name)} <span class=m>(${ZF.esc(x.skill)})</span>`).join('<br>')}</p>`:'<p class=m>No team assigned yet.</p>';
-$('#tt').innerHTML=C?ZF.grid([8,9,10,11,12,13,14,15,16],(d,h)=>C.data.c.filter(c=>c.d==d&&c.h==h).map(c=>`<b>${ZF.esc(c.name)}</b><br><span class=m>${ZF.esc(c.cr)} cr</span>`).join('')):'<p class=m>You have not saved a timetable yet — open the planner and press Save.</p>';
-});</script></body></html>
+const $=s=>document.querySelector(s);let ME;
+async function loadCampus(){
+ const[att,fb,cp]=await Promise.all([
+  ZF.api('/api/attendance').catch(()=>({overallPct:0,summary:[],records:[]})),
+  ZF.api('/api/feedback').catch(()=>[]),
+  ZF.api('/api/campus').catch(()=>({notices:[],fees:[],books:[],events:[],placements:[]}))]);
+ const pct=att.overallPct||0,cls=pct>=75?'ok':pct>=60?'warn':'bad';
+ $('#qa-att').textContent=att.records.length?`${pct}% overall`:'No records yet';
+ $('#att-badge').className='pill '+cls;$('#att-badge').textContent=att.records.length?`${pct}% Overall`:'No data';
+ $('#att-bars').innerHTML=att.summary.map(s=>{const c=s.pct>=75?'':s.pct>=60?'warn':'bad';return `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:13px"><b>${ZF.esc(s.subject)}</b><span>${s.present+s.late}/${s.total} (${s.pct}%)</span></div><div class=bar-bg><div class="bar-fg ${c}" style="width:${s.pct}%"></div></div></div>`}).join('')||'<p class=m>No attendance marked yet.</p>';
+ $('#att-tb').innerHTML=att.records.length?'<tr><th>Date</th><th>Subject</th><th>Status</th></tr>'+att.records.slice(0,12).map(r=>`<tr><td>${ZF.esc(r.date)}</td><td>${ZF.esc(r.subject)}</td><td><span class="pill ${r.status=='present'?'ok':r.status=='late'?'warn':'bad'}">${ZF.esc(r.status)}</span></td></tr>`).join(''):'';
+ $('#fb-tb').innerHTML=fb.length?'<tr><th>Professor</th><th>Subject</th><th>Rating</th><th>Comment</th></tr>'+fb.map(f=>`<tr><td>Prof. ${ZF.esc(f.prof)}</td><td>${ZF.esc(f.subject)}</td><td class=stars>${'★'.repeat(f.rating)}${'☆'.repeat(5-f.rating)}</td><td>${ZF.esc(f.comment)}</td></tr>`).join(''):'<tr><td class=m>No feedback submitted yet.</td></tr>';
+ const dueCount=cp.fees.filter(f=>f.status!='paid').length;
+ $('#qa-fee').textContent=dueCount?`${dueCount} pending due`:'All cleared';
+ $('#fees-tb').innerHTML=cp.fees.length?'<tr><th>Item</th><th>Amount</th><th>Due</th><th>Status</th></tr>'+cp.fees.map(f=>`<tr><td>${ZF.esc(f.title)}</td><td>₹${ZF.esc(f.amount)}</td><td>${ZF.esc(f.due)}</td><td><span class="pill ${f.status=='paid'?'ok':f.status=='overdue'?'bad':'warn'}">${ZF.esc(f.status)}</span></td></tr>`).join(''):'<tr><td class=m>No fee records.</td></tr>';
+ $('#qa-ntc').textContent=`${cp.notices.length} active notice(s)`;
+ $('#notices-box').innerHTML=cp.notices.length?cp.notices.map(n=>`<div class=notice-item><span class="pill muted">${ZF.esc(n.category)}</span> <b>${ZF.esc(n.title)}</b><div class=m style="font-size:13px;margin-top:3px">${ZF.esc(n.body)}</div></div>`).join(''):'<p class=m>No circulars yet.</p>';
+ $('#pl-tb').innerHTML=cp.placements.length?'<tr><th>Company</th><th>Role</th><th>Drive Date</th><th>Eligibility</th><th>Status</th></tr>'+cp.placements.map(p=>`<tr class=pl-row><td><b>${ZF.esc(p.company)}</b></td><td>${ZF.esc(p.role)}</td><td>${ZF.esc(p.date)}</td><td>${ZF.esc(p.eligibility)}</td><td><span class="pill ok">${ZF.esc(p.status)}</span></td></tr>`).join(''):'<tr><td class=m>No active drives.</td></tr>';
+ $('#books-tb').innerHTML=cp.books.length?'<tr><th>Title</th><th>Author</th><th>Status</th><th></th></tr>'+cp.books.map(b=>`<tr><td><b>${ZF.esc(b.title)}</b></td><td>${ZF.esc(b.author)}</td><td><span class="pill ${b.status=='available'?'ok':b.status=='reserved'?'warn':'muted'}">${ZF.esc(b.status)}</span></td><td>${b.status=='available'?`<button type=button onclick="reserveBook(${b.id})">Reserve</button>`:''}</td></tr>`).join(''):'<tr><td class=m>Library catalogue empty.</td></tr>';
+ $('#ev-tb').innerHTML=cp.events.length?'<tr><th>Event</th><th>Date</th><th>Venue</th><th>Votes</th><th></th></tr>'+cp.events.map(e=>`<tr><td><b>${ZF.esc(e.title)}</b></td><td>${ZF.esc(e.date)}</td><td>${ZF.esc(e.venue)}</td><td><b>${e.votes}</b></td><td><button type=button onclick="voteEvent(${e.id})">▲ Vote</button></td></tr>`).join(''):'<tr><td class=m>No upcoming events.</td></tr>';
+}
+async function sendFeedback(){
+ const prof=$('#fb-prof').value.trim(),subject=$('#fb-sub').value.trim(),rating=+$('#fb-rate').value,comment=$('#fb-cmt').value.trim();
+ if(!prof||!subject)return ZF.toast('Enter professor and subject','bad');
+ try{await ZF.api('/api/feedback',{prof,subject,rating,comment});$('#fb-prof').value=$('#fb-sub').value=$('#fb-cmt').value='';ZF.toast('Feedback submitted anonymously','ok');loadCampus()}
+ catch(e){ZF.toast(e.message,'bad')}}
+async function reserveBook(id){try{await ZF.api(`/api/library/${id}/toggle`,{});ZF.toast('Book reserved','ok');loadCampus()}catch(e){ZF.toast(e.message,'bad')}}
+async function voteEvent(id){try{await ZF.api(`/api/events/${id}/vote`,{});ZF.toast('Vote recorded','ok');loadCampus()}catch(e){ZF.toast(e.message,'bad')}}
+ZF.boot(['student'],['zf_cbcs_{u}']).then(async me=>{ME=me;ZF.nav(me);const Y=await ZF.api('/api/my').catch(()=>({})),C=ZF.get('zf_cbcs_'+me.u);
+ $('#seat').innerHTML=Y.seat?`<div class=big>Room ${Y.seat.room}</div><p>Row ${Y.seat.row}, Seat ${Y.seat.seat} ${Y.seat.ground?'· ground floor':''}</p><span class=m>Roll ${ZF.esc(me.roll)}</span>`:'<p class=m>Seating not published yet.</p>';
+ $('#team').innerHTML=Y.team?`<div class=big>Team ${Y.team.no}</div><p>${Y.team.members.map(x=>`#${ZF.esc(x.roll)} ${ZF.esc(x.name)} <span class=m>(${ZF.esc(x.skill)})</span>`).join('<br>')}</p>`:'<p class=m>No team assigned yet.</p>';
+ $('#tt').innerHTML=C?ZF.grid([8,9,10,11,12,13,14,15,16],(d,h)=>C.data.c.filter(c=>c.d==d&&c.h==h).map(c=>`<b>${ZF.esc(c.name)}</b><br><span class=m>${ZF.esc(c.cr)} cr</span>`).join('')):'<p class=m>You have not saved a timetable yet — open the planner and press Save.</p>';
+ loadCampus()});
+</script></body></html>
