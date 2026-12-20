@@ -87,10 +87,12 @@ const TM={
    const sc=(m.some(y=>y.skill==x.skill)?100:0)+m.length*10+(x.g=='F'&&m.some(y=>y.g=='F')?500:0);if(sc<bs){bs=sc;b=k}}x.t=b});
   return `${n} teams of ${s.size}, ≥${s.minF} female each: ${[...Array(n).keys()].filter(TM.good).length}/${n} valid.`},
  drop(k){const x=S.teams.st.find(y=>y.id==dg);if(!x)return;x.t=k<0?null:k;log(k<0?'Unassigned':`Moved Roll #${x.roll} → Team ${k+1}: `+(TM.good(k)?'✓ rules hold':'✗ rule broken'),k<0||TM.good(k))},
- render(){const s=S.teams,n=Math.ceil(s.st.length/s.size);const cd=x=>`<div class="card ${x.g=='F'?'f':'m'}" ${dnd(x.id)}>#${ZF.esc(x.roll)} ${ZF.esc(x.name)}<small>${ZF.esc(x.skill)}</small></div>`;
-  return `<h3>Student Arrangement</h3>${tray(s.st.filter(x=>x.t==null).map(cd).join(''))}<div class=pods>${[...Array(n).keys()].map(k=>{const v=TM.valid(k),g=TM.good(k);
-  return `<div class=pod ondragover="event.preventDefault()" ondrop="drop(${k})"><h4>Team ${k+1}<span class="${g?'okc':'bad'}">${g?'✓':'✗'} ${v.n}/${s.size} · ${v.f}F · ${v.sk} skills</span></h4><div style="display:flex;flex-wrap:wrap;gap:5px">${s.st.filter(x=>x.t==k).map(cd).join('')}</div></div>`}).join('')}</div>`},
+ render(){const s=S.teams,n=Math.ceil(s.st.length/s.size);const cd=(x,inTeam)=>`<div class="card ${x.g=='F'?'f':'m'}" ${dnd(x.id)}>${inTeam?`<button class="tm-x" type="button" title="Unassign roll #${ZF.esc(x.roll)}" aria-label="Unassign roll #${ZF.esc(x.roll)}" onclick="event.stopPropagation();unassignMember('${ZF.id(x.id)}')">✕</button>`:''}#${ZF.esc(x.roll)} ${ZF.esc(x.name)}<small>${ZF.esc(x.skill)}</small></div>`;
+  return `<h3>Student Arrangement <button type="button" class="tm-clr" onclick="clearAllTeams()">Empty all teams</button></h3>${tray(s.st.filter(x=>x.t==null).map(x=>cd(x,false)).join(''))}<div class=pods>${[...Array(n).keys()].map(k=>{const v=TM.valid(k),g=TM.good(k);
+  return `<div class=pod ondragover="event.preventDefault()" ondrop="drop(${k})"><h4>Team ${k+1}<span class="${g?'okc':'bad'}">${g?'✓':'✗'} ${v.n}/${s.size} · ${v.f}F · ${v.sk} skills</span></h4><div style="display:flex;flex-wrap:wrap;gap:5px">${s.st.filter(x=>x.t==k).map(x=>cd(x,true)).join('')}</div></div>`}).join('')}</div>`},
  export(){window.print()}};
+function unassignMember(id){const x=S.teams.st.find(y=>y.id==id);if(!x)return;snap0();x.t=null;log(`Unassigned Roll #${x.roll} → moved to tray`);render()}
+function clearAllTeams(){const n=S.teams.st.filter(x=>x.t!=null).length;if(!n)return log('All teams are already empty');snap0();S.teams.st.forEach(x=>x.t=null);log(`Emptied all teams (${n} student(s) moved to tray)`);render()}
 
 /* ============ 3. EXAM SEATING ============ */
 const RM=[101,102,103,104];
@@ -197,11 +199,17 @@ function clearProp(){PR=null;$('#prop').replaceChildren()}
 function applyRule(m,r){const p=r.params,s=S[m];switch(r.type){
  case'target_credits':s.R.target=p.credits;break;case'avoid_hour':s.R.avoid=p.hour;break;
  case'free':if(!s.R.free.some(f=>f.d==p.day&&f.p==p.part))s.R.free.push({d:p.day,p:p.part});break;
- case'team_size':s.size=p.size;break;case'min_attr':s.minF=p.count;break;case'pin':s.pin=p.roll;break;
+ case'team_size':s.size=p.size;break;case'min_attr':s.minF=p.count;break;
+ case'clear_teams':s.st.forEach(x=>x.t=null);break;
+ case'unassign_member':{const x=s.st.find(y=>String(y.roll)==String(p.roll));if(x)x.t=null;break}
+ case'remove_member':{const i=s.st.findIndex(y=>String(y.roll)==String(p.roll));if(i>=0)s.st.splice(i,1);break}
+ case'pin':s.pin=p.roll;break;
  case'window':s.R.from=p.from;s.R.to=p.to;break;case'max_consecutive':s.R.maxC=p.n;break;
  case'only_days':s.R.only[p.prof[0].toUpperCase()+p.prof.slice(1)]=p.days;break}}
+const NO_AUTO=new Set(['clear_teams','unassign_member','remove_member']);
 function applyProp(){if(!PR||PR.mod!=mod)return clearProp();const sel=PR.items.filter(i=>i.on);if(!sel.length)return log('Nothing selected — tick at least one rule',0);
- snap0();sel.forEach(i=>applyRule(mod,i.p));clearProp();log(M[mod].auto());render()}
+ snap0();sel.forEach(i=>applyRule(mod,i.p));const skipAuto=sel.every(i=>NO_AUTO.has(i.p.type));clearProp();
+ log(skipAuto?'Applied: '+sel.map(i=>i.p.plain).join(' · '):M[mod].auto());render()}
 function showProposals(r){const box=$('#prop'),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};box.replaceChildren();
  const down=(r.attempts||[]).filter(a=>!a.ok&&!a.skipped).map(a=>PL[a.provider]||a.provider);
  box.append(el('div','ph',`Interpreted by ${PL[r.provider]||r.provider}${down.length?` (${down.join(', ')} unavailable)`:''} — review, then apply:`));

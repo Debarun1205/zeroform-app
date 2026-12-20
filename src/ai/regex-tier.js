@@ -20,6 +20,14 @@ const P = {
   },
   teams(t) {
     const o = []; let m;
+    if (/\b(?:empty|clear|reset|dissolve)\s+(?:all\s+)?(?:the\s+)?teams?\b|\b(?:unassign|de[- ]?assign|remove)\s+(?:all|everyone|everybody)\b/.test(t)) {
+      o.push(r('clear_teams', {}));
+    }
+    if ((m = t.match(/\b(?:unassign|de[- ]?assign)\s+(?:student\s+|member\s+|roll\s*#?\s*|#)?(\d+)\b/))) {
+      o.push(r('unassign_member', { roll: +m[1] }));
+    } else if ((m = t.match(/\b(?:remove|delete|drop)\s+(?:student\s+|member\s+|roll\s*#?\s*|#)?(\d+)\b/))) {
+      o.push(r('remove_member', { roll: +m[1] }));
+    }
     if ((m = t.match(/teams? of (\w+)/))) o.push(r('team_size', { size: num(m[1]) }));
     if ((m = t.match(/at least (\w+) (?:female|girl|woman)/))) o.push(r('min_attr', { attr: 'female', count: num(m[1]) }));
     return o;

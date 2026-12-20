@@ -64,6 +64,7 @@ const mk = (extra = {}) => ({ GEMINI_API_KEY: 'fake-gemini-key', GROQ_API_KEY: '
   const pl = (m, s) => parseRegex(m, s).map(p => p.plain).join(' | ');
   t('regex: cbcs example', pl('cbcs', 'Build a 20-credit timetable, avoid 8 AM labs, keep Friday afternoon free') == 'Target 20 credits | No labs at 8:00 | Keep Fri afternoon free');
   t('regex: teams example', pl('teams', 'Make teams of four with at least one girl each') == 'Teams of 4 | At least 1 female per team');
+  t('regex: teams clear/unassign/remove', parseRegex('teams', 'empty all teams')[0].type === 'clear_teams' && parseRegex('teams', 'unassign roll #14')[0].type === 'unassign_member' && parseRegex('teams', 'remove student 5')[0].type === 'remove_member');
   t('regex: exam pin', pl('exam', 'put roll IT-042 on a ground floor front row') == 'Seat IT-042 on a ground-floor front row' && pl('exam', 'roll ece7') == 'Seat ECE-7 on a ground-floor front row');
   t('regex: tch example', pl('tch', 'between 9 AM and 5 PM, no more than three consecutive, Prof Sen only Monday and Tuesday') == 'Lectures only between 9:00 and 17:00 | At most 3 consecutive lectures | Prof. Sen teaches only Mon, Tue');
   t('regex: arrange-only becomes "solve"; gibberish gives nothing', pl('cbcs', 'please arrange it') == 'Re-run the arrangement' && parseRegex('tch', 'hello there').length == 0);

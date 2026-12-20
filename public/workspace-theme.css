@@ -44,8 +44,13 @@ button,input{background:#fff;color:var(--ink);border:1px solid var(--line)}heade
 #import-review .ir-act{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
 #import-review .ir-act .apply{background:var(--cyan-d);color:#fff;border-color:var(--cyan-d);font-weight:600}
 /* Responsive workspace polish (Track C / CP-17) */
-header{gap:7px;padding:10px 14px;box-shadow:0 2px 10px rgba(11,27,58,.18)}
-header #cmd{min-width:180px}
+header{gap:7px;padding:10px 14px;box-shadow:0 2px 10px rgba(11,27,58,.18);flex-wrap:wrap}
+header #cmd{min-width:180px;flex:1 1 240px}
+.card{position:relative}
+.tm-x{position:absolute;top:2px;right:2px;padding:0 5px;font-size:11px;line-height:1.4;border:0;background:transparent;color:var(--muted);border-radius:5px;cursor:pointer}
+.tm-x:hover{background:var(--bad-bg);color:var(--bad)}
+.tm-clr{margin-left:10px;padding:4px 10px;font-size:12px;font-weight:600;color:var(--bad);border-color:rgba(198,40,57,.3);background:#fff}
+.tm-clr:hover{background:var(--bad-bg);border-color:var(--bad)}
 #main{overflow-x:auto}
 table.g{min-width:580px}
 @media(max-width:760px){

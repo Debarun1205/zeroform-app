@@ -89,6 +89,12 @@ async function open(file,auth){const vc=new VirtualConsole();vc.on('jsdomError',
  t('AI chips: timetable rules applied',e2("S.tch.R.from")==9&&e2("S.tch.R.to")==17&&e2("S.tch.R.maxC")==3&&e2("JSON.stringify(S.tch.R.only.Sen)")=='[0,1]');
  w.go('teams');w.load('teams');w.ask('Make teams of five with at least one girl each');await until(()=>pr().length==2);w.document.querySelector('#papply').click();
  t('AI chips: teams rules applied + teams formed',e2('S.teams.size')==5&&e2('S.teams.minF')==1&&e2('S.teams.st.every(x=>x.t!=null)'));
+ w.ask('empty all teams');await until(()=>pr().length==1);w.document.querySelector('#papply').click();
+ t('AI chips: empty all teams unassigns everyone without re-solving',e2('S.teams.st.every(x=>x.t==null)'));
+ w.undo();t('AI chips: undo restores emptied teams',e2('S.teams.st.every(x=>x.t!=null)'));
+ w.ask('unassign roll #14');await until(()=>pr().length==1);w.document.querySelector('#papply').click();
+ t('AI chips: unassign roll #14 moves student to tray',e2('S.teams.st.find(x=>x.roll==14).t===null&&S.teams.st.filter(x=>x.t!=null).length==31'));
+ w.document.querySelector('.tm-clr').click();t('button: Empty all teams button works',e2('S.teams.st.every(x=>x.t==null)'));
  const rf=w.fetch;w.go('cbcs');w.fetch=(u,o)=>/ai\/parse-command/.test(String(u))?Promise.reject(new TypeError('Failed to fetch')):rf(u,o);
  w.ask('a 16-credit plan');t('AI chips: server unreachable -> built-in rules run on the device, visibly',await until(()=>/Offline/.test(text(w,'#log')))&&e2('S.cbcs.R.target')==16);
  w.fetch=rf;

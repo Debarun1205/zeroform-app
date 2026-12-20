@@ -24,6 +24,9 @@ const RULES = {
   teams: {
     team_size: { doc: 'students per team {"size": 2-12}', params: { size: int(2, 12) } },
     min_attr: { doc: 'minimum number of female students per team {"attr": "female", "count": 0-6}', params: { attr: oneOf('female'), count: int(0, 6) } },
+    clear_teams: { doc: 'empty all teams and move every student to the unassigned tray {}', params: {} },
+    unassign_member: { doc: 'remove one student from their team back to the unassigned tray {"roll": 1-99999}', params: { roll: int(1, 99999) } },
+    remove_member: { doc: 'delete one student from the roster {"roll": 1-99999}', params: { roll: int(1, 99999) } },
     solve: { doc: 'just (re)form the teams, no new constraint {}', params: {} },
   },
   exam: {
@@ -85,6 +88,9 @@ function describe({ type, params: p }) {
     case 'free': return `Keep ${DAYN[p.day]} ${p.part === 'all' ? 'free all day' : p.part === 'am' ? 'morning free' : 'afternoon free'}`;
     case 'team_size': return `Teams of ${p.size}`;
     case 'min_attr': return `At least ${p.count} female per team`;
+    case 'clear_teams': return 'Empty all teams (move everyone to unassigned tray)';
+    case 'unassign_member': return `Unassign roll #${p.roll} from their team`;
+    case 'remove_member': return `Remove roll #${p.roll} from the roster`;
     case 'pin': return `Seat ${p.roll} on a ground-floor front row`;
     case 'window': return `Lectures only between ${p.from}:00 and ${p.to}:00`;
     case 'max_consecutive': return `At most ${p.n} consecutive lectures`;
