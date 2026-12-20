@@ -3,7 +3,7 @@ services:
   - type: web
     name: zeroform-api
     runtime: node
-    plan: free
+    plan: singapore
     buildCommand: npm install --omit=optional --omit=dev
     startCommand: node server.js
     healthCheckPath: /api/health
@@ -15,7 +15,7 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
       - key: SEED_DEMO
-        value: "false"
+        value: "true"
       - key: CORS_ORIGIN
         value: "*"
       - key: GEMINI_API_KEY
